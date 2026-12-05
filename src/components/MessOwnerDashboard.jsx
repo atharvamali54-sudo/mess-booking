@@ -13,8 +13,26 @@ import {
   Save, 
   PhoneCall, 
   CheckCircle2, 
-  AlertTriangle 
+  AlertTriangle,
+  ShieldCheck,
+  X,
+  PhoneForwarded
 } from 'lucide-react';
+
+// Helper to mask customer phone number for privacy (e.g., 9876543210 -> 98XXXXXX10)
+const maskPhoneNumber = (phone) => {
+  if (!phone) return 'XXXXXXXXXX';
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 6) return 'XXXXXX';
+  return `${digits.slice(0, 2)}${'X'.repeat(digits.length - 4)}${digits.slice(-2)}`;
+};
+
+// Format Indian phone number to E.164 for Twilio (+91...)
+const toE164 = (phone) => {
+  const digits = (phone || '').replace(/\D/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  return phone.startsWith('+') ? phone : `+${digits}`;
+};
 
 export default function MessOwnerDashboard({ 
   messes, 
@@ -38,6 +56,61 @@ export default function MessOwnerDashboard({
     deliveryExtraCharge: activeMess.deliveryExtraCharge || 5
   });
   const [menuSavedAlert, setMenuSavedAlert] = useState(false);
+
+  // Twilio Call Masking state
+  const [callModalOrder, setCallModalOrder] = useState(null);
+  const [maskServerUrl, setMaskServerUrl] = useState('http://localhost:3000');
+  const [callStatus, setCallStatus] = useState('idle'); // 'idle', 'connecting', 'connected', 'demo'
+  const [proxyResult, setProxyResult] = useState(null);
+
+  const handleOpenMaskedCall = (order) => {
+    setCallModalOrder(order);
+    setCallStatus('idle');
+    setProxyResult(null);
+  };
+
+  const handleCreateMaskedSession = async () => {
+    if (!callModalOrder) return;
+    setCallStatus('connecting');
+
+    try {
+      const response = await fetch(`${maskServerUrl.replace(/\/$/, '')}/sessions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          addresses: [
+            toE164(activeMess.ownerPhone),
+            toE164(callModalOrder.studentPhone)
+          ],
+          friendlyName: `Order-${callModalOrder.id}`
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      setProxyResult({
+        mode: 'live',
+        sessionSid: data.sid || 'CH_TWILIO_LIVE',
+        proxyNumber: data.proxyNumber || '+1 (Twilio Proxy Pool)',
+        message: 'Twilio Masked Session तयार झाले आहे! आता वरील Proxy नंबरवर कॉल करा.'
+      });
+      setCallStatus('connected');
+    } catch {
+      // Fallback to interactive Demo mode if local Twilio backend isn't running
+      setProxyResult({
+        mode: 'demo',
+        sessionSid: `DEMO-${callModalOrder.id}`,
+        proxyNumber: '+1 (555) 019-4821',
+        message: 'Demo Mode: स्थानिक Twilio Backend (localhost:3000) चालू नसल्याने हा डेमो Masked Proxy नंबर दाखवला आहे.'
+      });
+      setCallStatus('demo');
+    }
+  };
 
   // Filter orders for this mess
   const messOrders = orders.filter(o => o.messId === activeMess.id);
@@ -230,8 +303,25 @@ export default function MessOwnerDashboard({
                     </div>
                   </div>
 
-                  <div className="bg-slate-50 p-3 rounded-lg text-xs space-y-1">
-                    <div className="font-semibold text-slate-800">{order.studentName} ({order.studentPhone})</div>
+                  <div className="bg-slate-50 p-3 rounded-lg text-xs space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                        <span>{order.studentName}</span>
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-mono">
+                          <ShieldCheck className="w-3 h-3" />
+                          {maskPhoneNumber(order.studentPhone)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenMaskedCall(order)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs transition shrink-0"
+                        title="ग्राहकाचा खरा नंबर लपवून कॉल करा (Twilio Call Masking)"
+                      >
+                        <PhoneCall className="w-3 h-3" />
+                        Masked Call
+                      </button>
+                    </div>
                     <div className="text-slate-600">{order.mealType} × {order.quantity} थाळी</div>
                     <div className="text-slate-500 italic">पत्ता: {order.address}</div>
                   </div>
@@ -420,6 +510,103 @@ export default function MessOwnerDashboard({
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Twilio Masked Call Modal */}
+      {callModalOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative space-y-4">
+            <button
+              onClick={() => setCallModalOrder(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-slate-900">Twilio Call Masking (नंबर सुरक्षित)</h2>
+                <p className="text-xs text-slate-500">ग्राहकाचा व तुमचा खरा नंबर लपवून कॉल जोडा</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-500">ऑर्डर / टोकन:</span>
+                <span className="font-bold text-slate-800">{callModalOrder.tokenNumber} ({callModalOrder.id})</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">ग्राहक:</span>
+                <span className="font-bold text-slate-800">{callModalOrder.studentName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">लपवलेला नंबर:</span>
+                <span className="font-mono font-bold text-emerald-700">{maskPhoneNumber(callModalOrder.studentPhone)}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Twilio Backend URL (`masked-communications-app`):
+              </label>
+              <input
+                type="text"
+                value={maskServerUrl}
+                onChange={(e) => setMaskServerUrl(e.target.value)}
+                className="w-full text-xs p-2 rounded-lg border border-slate-300 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="http://localhost:3000"
+              />
+            </div>
+
+            {proxyResult && (
+              <div className={`p-3.5 rounded-xl border text-xs space-y-2 ${
+                proxyResult.mode === 'live'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}>
+                <div className="font-bold flex items-center gap-1.5">
+                  <PhoneForwarded className="w-4 h-4" />
+                  <span>{proxyResult.mode === 'live' ? 'Live Twilio Proxy तयार!' : 'Demo Masked Session तयार!'}</span>
+                </div>
+                <div className="bg-white p-2.5 rounded-lg border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] text-slate-500">व्हर्च्युअल Proxy नंबर:</div>
+                    <div className="text-sm font-black font-mono text-slate-900">{proxyResult.proxyNumber}</div>
+                  </div>
+                  <a
+                    href={`tel:${proxyResult.proxyNumber.replace(/[^+\d]/g, '')}`}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1"
+                  >
+                    <PhoneCall className="w-3.5 h-3.5" /> Dial
+                  </a>
+                </div>
+                <p className="text-[11px] leading-relaxed">{proxyResult.message}</p>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleCreateMaskedSession}
+                disabled={callStatus === 'connecting'}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5"
+              >
+                <PhoneCall className="w-4 h-4" />
+                {callStatus === 'connecting' ? 'Session तयार होत आहे...' : 'Masked Call सुरू करा'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCallModalOrder(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+              >
+                बंद करा
+              </button>
+            </div>
           </div>
         </div>
       )}
