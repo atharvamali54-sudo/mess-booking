@@ -11,7 +11,7 @@ import {
   AlertCircle 
 } from 'lucide-react';
 
-export default function YourOrdersModal({ isOpen, onClose, orders }) {
+export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess }) {
   if (!isOpen) return null;
 
   return (
@@ -139,6 +139,17 @@ export default function YourOrdersModal({ isOpen, onClose, orders }) {
                       <Store className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>तुमचा डबा तयार आहे! मेसवर जाऊन <strong>{order.tokenNumber}</strong> हा टोकन नंबर सांगा.</span>
                     </div>
+                  )}
+
+                  {onCallMess && (
+                    <button
+                      type="button"
+                      onClick={() => onCallMess(order)}
+                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>मेस मालकाला कॉल करा (Free Masked Call)</span>
+                    </button>
                   )}
                 </div>
               );

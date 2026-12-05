@@ -39,7 +39,8 @@ export default function MessOwnerDashboard({
   orders, 
   onUpdateOrderStatus, 
   onUpdateMenu, 
-  subscriptions 
+  subscriptions,
+  onStartMaskedCall
 }) {
   // Use first mess as active owner for demonstration
   const [selectedMessId, setSelectedMessId] = useState(messes[0]?.id || 'mess-1');
@@ -314,9 +315,9 @@ export default function MessOwnerDashboard({
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleOpenMaskedCall(order)}
+                        onClick={() => onStartMaskedCall ? onStartMaskedCall(order) : handleOpenMaskedCall(order)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs transition shrink-0"
-                        title="ग्राहकाचा खरा नंबर लपवून कॉल करा (Twilio Call Masking)"
+                        title="मोफत In-App Masked Call (नंबर लपवून कॉल करा)"
                       >
                         <PhoneCall className="w-3 h-3" />
                         Masked Call

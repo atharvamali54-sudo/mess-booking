@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import Peer from 'peerjs';
 import { 
   UtensilsCrossed, 
   GraduationCap, 
@@ -16,6 +17,7 @@ import {
 import StudentView from './components/StudentView';
 import MessOwnerDashboard from './components/MessOwnerDashboard';
 import YourOrdersModal from './components/YourOrdersModal';
+import MaskedCallModal from './components/MaskedCallModal';
 import { initialMesses, initialOrders, initialSubscriptions } from './data/mockData';
 
 export default function App() {
@@ -28,6 +30,141 @@ export default function App() {
   // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+
+  // Free In-App Masked Voice Call (WebRTC / PeerJS) State
+  const peerRef = useRef(null);
+  const activeCallRef = useRef(null);
+  const localStreamRef = useRef(null);
+  const [callModalOpen, setCallModalOpen] = useState(false);
+  const [callState, setCallState] = useState('ended'); // 'outgoing', 'incoming', 'connected', 'ended', 'error'
+  const [callerTitle, setCallerTitle] = useState('');
+  const [callOrderInfo, setCallOrderInfo] = useState(null);
+  const [callError, setCallError] = useState('');
+  const [isMuted, setIsMuted] = useState(false);
+  const [remoteStream, setRemoteStream] = useState(null);
+
+  // Register PeerJS ID for current role ('messbook-student-live' or 'messbook-owner-live')
+  useEffect(() => {
+    const peerId = role === 'student' ? 'messbook-student-live' : 'messbook-owner-live';
+    const peer = new Peer(peerId);
+    peerRef.current = peer;
+
+    peer.on('call', (incomingCall) => {
+      activeCallRef.current = incomingCall;
+      const meta = incomingCall.metadata || {};
+      setCallerTitle(meta.callerName || (role === 'student' ? 'मेस मालक (Mess Owner)' : 'विद्यार्थी (Customer)'));
+      setCallOrderInfo(meta.orderId ? { id: meta.orderId, tokenNumber: meta.tokenNumber } : null);
+      setCallError('');
+      setCallState('incoming');
+      setCallModalOpen(true);
+    });
+
+    peer.on('error', (err) => {
+      if (err.type === 'peer-unavailable') {
+        setCallError('समोरचा युझर सध्या ॲपवर ऑनलाइन नाही. (दुसऱ्या टॅब/मोबाईलवर ॲप उघडून ठेवा.)');
+        setCallState('error');
+      }
+    });
+
+    return () => {
+      peer.destroy();
+    };
+  }, [role]);
+
+  const stopMediaTracks = () => {
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+  };
+
+  const cleanupCall = () => {
+    if (activeCallRef.current) {
+      activeCallRef.current.close();
+      activeCallRef.current = null;
+    }
+    stopMediaTracks();
+    setRemoteStream(null);
+    setIsMuted(false);
+    setCallModalOpen(false);
+    setCallState('ended');
+  };
+
+  // Start outgoing Masked Call (Owner -> Student OR Student -> Owner)
+  const handleStartMaskedCall = async (targetRole, order, displayTitle) => {
+    const targetPeerId = targetRole === 'student' ? 'messbook-student-live' : 'messbook-owner-live';
+    setCallerTitle(displayTitle);
+    setCallOrderInfo({ id: order.id, tokenNumber: order.tokenNumber });
+    setCallError('');
+    setCallState('outgoing');
+    setCallModalOpen(true);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localStreamRef.current = stream;
+
+      if (!peerRef.current) {
+        throw new Error('Peer not ready');
+      }
+
+      const call = peerRef.current.call(targetPeerId, stream, {
+        metadata: {
+          orderId: order.id,
+          tokenNumber: order.tokenNumber,
+          callerName: role === 'owner' ? order.messName : order.studentName
+        }
+      });
+
+      activeCallRef.current = call;
+
+      call.on('stream', (remStream) => {
+        setRemoteStream(remStream);
+        setCallState('connected');
+      });
+
+      call.on('close', () => {
+        cleanupCall();
+      });
+
+      call.on('error', () => {
+        setCallError('कॉल कनेक्ट होऊ शकला नाही. समोरचा युझर ऑनलाइन आहे का ते तपासा.');
+        setCallState('error');
+      });
+    } catch {
+      setCallError('मायक्रोफोन (Mic) परवानगी नाकारली आहे किंवा डिव्हाइसवर माईक उपलब्ध नाही.');
+      setCallState('error');
+    }
+  };
+
+  const handleAcceptIncomingCall = async () => {
+    if (!activeCallRef.current) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localStreamRef.current = stream;
+      activeCallRef.current.answer(stream);
+
+      activeCallRef.current.on('stream', (remStream) => {
+        setRemoteStream(remStream);
+        setCallState('connected');
+      });
+
+      activeCallRef.current.on('close', () => {
+        cleanupCall();
+      });
+    } catch {
+      setCallError('मायक्रोफोन परवानगी आवश्यक आहे.');
+      setCallState('error');
+    }
+  };
+
+  const handleToggleMute = () => {
+    if (localStreamRef.current) {
+      localStreamRef.current.getAudioTracks().forEach((track) => {
+        track.enabled = isMuted;
+      });
+      setIsMuted(!isMuted);
+    }
+  };
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e) => {
@@ -209,6 +346,7 @@ export default function App() {
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateMenu={handleUpdateMenu}
             subscriptions={subscriptions}
+            onStartMaskedCall={(order) => handleStartMaskedCall('student', order, `${order.studentName} (Masked)`)}
           />
         )}
       </main>
@@ -218,6 +356,25 @@ export default function App() {
         isOpen={ordersModalOpen}
         onClose={() => setOrdersModalOpen(false)}
         orders={orders}
+        onCallMess={(order) => {
+          setOrdersModalOpen(false);
+          handleStartMaskedCall('owner', order, `${order.messName} (Masked)`);
+        }}
+      />
+
+      {/* Free In-App WebRTC Masked Voice Call Modal */}
+      <MaskedCallModal
+        isOpen={callModalOpen}
+        callState={callState}
+        callerTitle={callerTitle}
+        orderInfo={callOrderInfo}
+        errorMessage={callError}
+        isMuted={isMuted}
+        remoteStream={remoteStream}
+        onAccept={handleAcceptIncomingCall}
+        onReject={cleanupCall}
+        onEndCall={cleanupCall}
+        onToggleMute={handleToggleMute}
       />
 
       {/* Footer */}
