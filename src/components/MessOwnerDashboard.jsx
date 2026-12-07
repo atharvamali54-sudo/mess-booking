@@ -40,10 +40,10 @@ export default function MessOwnerDashboard({
   onUpdateOrderStatus, 
   onUpdateMenu, 
   subscriptions,
+  defaultMessId,
   onStartMaskedCall
 }) {
-  // Use first mess as active owner for demonstration
-  const [selectedMessId, setSelectedMessId] = useState(messes[0]?.id || 'mess-1');
+  const [selectedMessId, setSelectedMessId] = useState(defaultMessId || messes[0]?.id || 'mess-1');
   const activeMess = messes.find(m => m.id === selectedMessId) || messes[0];
 
   const [activeTab, setActiveTab] = useState('orders'); // 'orders', 'menu', 'subscribers'

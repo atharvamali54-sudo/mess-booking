@@ -13,13 +13,15 @@ import {
   Code,
   Download,
   X,
-  ShoppingCart
+  ShoppingCart,
+  LogOut
 } from 'lucide-react';
 import StudentView from './components/StudentView';
 import MessOwnerDashboard from './components/MessOwnerDashboard';
 import YourOrdersModal from './components/YourOrdersModal';
 import MaskedCallModal from './components/MaskedCallModal';
 import CartModal from './components/CartModal';
+import LoginPage from './components/LoginPage';
 import { initialMesses, initialOrders, initialSubscriptions } from './data/mockData';
 import {
   STORAGE_KEYS,
@@ -32,7 +34,8 @@ import {
 } from './services/dbService';
 
 export default function App() {
-  const [role, setRole] = useState('student'); // 'student' or 'owner'
+  const [currentUser, setCurrentUser] = useState(() => loadLocalState('mess_booking_user_v1', null));
+  const role = currentUser?.role || 'student';
   const [messes, setMesses] = useState(() => loadLocalState(STORAGE_KEYS.MESSES, initialMesses));
   const [orders, setOrders] = useState(() => loadLocalState(STORAGE_KEYS.ORDERS, initialOrders));
   const [subscriptions, setSubscriptions] = useState(() => loadLocalState(STORAGE_KEYS.SUBS, initialSubscriptions));
@@ -331,6 +334,27 @@ export default function App() {
 
   const handleClearCart = () => setCart([]);
 
+  const handleLogin = (userObj) => {
+    setCurrentUser(userObj);
+    saveLocalState('mess_booking_user_v1', userObj);
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    saveLocalState('mess_booking_user_v1', null);
+    setOrdersModalOpen(false);
+    setCartModalOpen(false);
+  };
+
+  if (!currentUser) {
+    return (
+      <LoginPage
+        messes={messes}
+        onLogin={handleLogin}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
       {/* PWA Install Banner */}
@@ -425,32 +449,24 @@ export default function App() {
               )}
             </button>
 
-            {/* Role Switcher Toggle */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-              <button
-                onClick={() => setRole('student')}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  role === 'student'
-                    ? 'bg-white text-orange-600 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <GraduationCap className="w-4 h-4" />
-                <span className="hidden md:inline">विद्यार्थी / बॅचलर्स</span>
-                <span className="md:hidden">Student</span>
-              </button>
+            {/* Logged-in User Profile & Logout */}
+            <div className="flex items-center gap-2 bg-slate-100 pl-3 pr-1.5 py-1 rounded-xl border border-slate-200">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                {role === 'student' ? (
+                  <GraduationCap className="w-4 h-4 text-orange-600" />
+                ) : (
+                  <ChefHat className="w-4 h-4 text-orange-600" />
+                )}
+                <span className="hidden sm:inline max-w-[110px] truncate">{currentUser.name}</span>
+              </div>
 
               <button
-                onClick={() => setRole('owner')}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  role === 'owner'
-                    ? 'bg-white text-orange-600 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                onClick={handleLogout}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 text-[11px] font-bold transition shadow-xs"
+                title="लॉगआउट करा (Switch Account)"
               >
-                <ChefHat className="w-4 h-4" />
-                <span className="hidden md:inline">मेस मालक (Owner)</span>
-                <span className="md:hidden">Owner</span>
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Logout</span>
               </button>
             </div>
           </div>
@@ -479,6 +495,7 @@ export default function App() {
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateMenu={handleUpdateMenu}
             subscriptions={subscriptions}
+            defaultMessId={currentUser?.messId}
             onStartMaskedCall={(order) => handleStartMaskedCall('student', order, `${order.studentName} (Masked)`)}
           />
         )}
