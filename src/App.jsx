@@ -12,19 +12,33 @@ import {
   Sparkles, 
   Code,
   Download,
-  X
+  X,
+  ShoppingCart
 } from 'lucide-react';
 import StudentView from './components/StudentView';
 import MessOwnerDashboard from './components/MessOwnerDashboard';
 import YourOrdersModal from './components/YourOrdersModal';
 import MaskedCallModal from './components/MaskedCallModal';
+import CartModal from './components/CartModal';
 import { initialMesses, initialOrders, initialSubscriptions } from './data/mockData';
+import {
+  STORAGE_KEYS,
+  loadLocalState,
+  saveLocalState,
+  subscribeLocalSync,
+  pushOrderToCloud,
+  updateOrderStatusInCloud,
+  getSupabaseClient
+} from './services/dbService';
 
 export default function App() {
   const [role, setRole] = useState('student'); // 'student' or 'owner'
-  const [messes, setMesses] = useState(initialMesses);
-  const [orders, setOrders] = useState(initialOrders);
-  const [subscriptions, setSubscriptions] = useState(initialSubscriptions);
+  const [messes, setMesses] = useState(() => loadLocalState(STORAGE_KEYS.MESSES, initialMesses));
+  const [orders, setOrders] = useState(() => loadLocalState(STORAGE_KEYS.ORDERS, initialOrders));
+  const [subscriptions, setSubscriptions] = useState(() => loadLocalState(STORAGE_KEYS.SUBS, initialSubscriptions));
+  const [favourites, setFavourites] = useState(() => loadLocalState(STORAGE_KEYS.FAVOURITES, []));
+  const [cart, setCart] = useState([]);
+  const [cartModalOpen, setCartModalOpen] = useState(false);
   const [ordersModalOpen, setOrdersModalOpen] = useState(false);
   
   // PWA Install Prompt State
@@ -190,36 +204,132 @@ export default function App() {
     setDeferredPrompt(null);
   };
 
-  // Place a new order
+  // Real-time Cross-Tab Sync + Cloud Supabase Realtime (if configured)
+  useEffect(() => {
+    const unsubscribe = subscribeLocalSync(({ type, payload }) => {
+      if (type === 'ORDERS_UPDATED') setOrders(payload);
+      if (type === 'MESSES_UPDATED') setMesses(payload);
+      if (type === 'SUBS_UPDATED') setSubscriptions(payload);
+    });
+
+    const supabase = getSupabaseClient();
+    let supaChannel = null;
+    if (supabase) {
+      supaChannel = supabase
+        .channel('orders-realtime')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async () => {
+          const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
+          if (data && data.length > 0) {
+            const mapped = data.map((r) => ({
+              id: r.id,
+              studentName: r.student_name,
+              studentPhone: r.student_phone,
+              messId: r.mess_id,
+              messName: r.mess_name,
+              mealType: r.meal_type,
+              quantity: r.quantity,
+              mode: r.mode,
+              basePrice: r.base_price,
+              deliveryFee: r.delivery_fee,
+              totalAmount: r.total_amount,
+              status: r.status,
+              tokenNumber: r.token_number,
+              address: r.address,
+              orderTime: r.order_time,
+              paymentStatus: r.payment_status
+            }));
+            setOrders(mapped);
+            saveLocalState(STORAGE_KEYS.ORDERS, mapped);
+          }
+        })
+        .subscribe();
+    }
+
+    return () => {
+      unsubscribe();
+      if (supaChannel && supabase) {
+        supabase.removeChannel(supaChannel);
+      }
+    };
+  }, []);
+
+  // Place a new order (persists locally + BroadcastChannel + Cloud Supabase)
   const handlePlaceOrder = (newOrder) => {
-    setOrders([newOrder, ...orders]);
-    setOrdersModalOpen(true); // Automatically show Your Orders modal
+    const updated = [newOrder, ...orders];
+    setOrders(updated);
+    saveLocalState(STORAGE_KEYS.ORDERS, updated, 'ORDERS_UPDATED');
+    pushOrderToCloud(newOrder);
+    setOrdersModalOpen(true);
   };
 
   // Update order status (Owner action)
   const handleUpdateOrderStatus = (orderId, newStatus) => {
-    setOrders(orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
+    const updated = orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o);
+    setOrders(updated);
+    saveLocalState(STORAGE_KEYS.ORDERS, updated, 'ORDERS_UPDATED');
+    updateOrderStatusInCloud(orderId, newStatus);
   };
 
   // Update mess menu / prices (Owner action)
   const handleUpdateMenu = (messId, updatedMess) => {
-    setMesses(messes.map(m => m.id === messId ? updatedMess : m));
+    const updated = messes.map(m => m.id === messId ? updatedMess : m);
+    setMesses(updated);
+    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
   };
 
   // Skip meal (Student action)
   const handleSkipMeal = (subId) => {
-    setSubscriptions(subscriptions.map(s => {
+    const updated = subscriptions.map(s => {
       if (s.id === subId) {
         return {
           ...s,
           skippedMeals: s.skippedMeals + 1,
-          remainingMeals: s.remainingMeals // preserved, not wasted
+          remainingMeals: s.remainingMeals
         };
       }
       return s;
-    }));
+    });
+    setSubscriptions(updated);
+    saveLocalState(STORAGE_KEYS.SUBS, updated, 'SUBS_UPDATED');
     alert('तुमची सुट्टी नोंदवली गेली आहे! हे जेवण वाया जाणार नाही आणि पुढे वाढवले जाईल.');
   };
+
+  // Toggle Favourite Mess / Shop
+  const handleToggleFavourite = (messId) => {
+    const updated = favourites.includes(messId)
+      ? favourites.filter((id) => id !== messId)
+      : [...favourites, messId];
+    setFavourites(updated);
+    saveLocalState(STORAGE_KEYS.FAVOURITES, updated);
+  };
+
+  // Multi-Item Cart Handlers
+  const handleAddToCart = (shop, item) => {
+    // If cart already has items from a different shop, confirm replacing
+    if (cart.length > 0 && cart[0].shop.id !== shop.id) {
+      const ok = window.confirm(`तुमच्या कार्टमध्ये "${cart[0].shop.name}" चे पदार्थ आहेत. कार्ट बदलून "${shop.name}" चा हा पदार्थ टाकायचा का?`);
+      if (!ok) return;
+      setCart([{ ...item, qty: 1, shop }]);
+      return;
+    }
+
+    const existing = cart.find((c) => c.id === item.id);
+    if (existing) {
+      setCart(cart.map((c) => (c.id === item.id ? { ...c, qty: c.qty + 1 } : c)));
+    } else {
+      setCart([...cart, { ...item, qty: 1, shop }]);
+    }
+  };
+
+  const handleUpdateCartQty = (itemId, newQty) => {
+    if (newQty <= 0) {
+      setCart(cart.filter((c) => c.id !== itemId));
+    } else {
+      setCart(cart.map((c) => (c.id === itemId ? { ...c, qty: newQty } : c)));
+    }
+  };
+
+  const handleClearCart = () => setCart([]);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
@@ -283,6 +393,23 @@ export default function App() {
               </button>
             )}
 
+            {/* Cart Button */}
+            {role === 'student' && (
+              <button
+                onClick={() => setCartModalOpen(true)}
+                className="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm"
+                title="तुमची कार्ट पहा"
+              >
+                <ShoppingCart className="w-4 h-4 text-amber-400" />
+                <span className="hidden sm:inline">Cart</span>
+                {cart.length > 0 && (
+                  <span className="w-5 h-5 rounded-full bg-orange-600 text-white text-[10px] font-black flex items-center justify-center shadow-sm">
+                    {cart.reduce((sum, i) => sum + i.qty, 0)}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* "Your Orders" button */}
             <button
               onClick={() => setOrdersModalOpen(true)}
@@ -338,6 +465,12 @@ export default function App() {
             onPlaceOrder={handlePlaceOrder}
             subscriptions={subscriptions}
             onSkipMeal={handleSkipMeal}
+            favourites={favourites}
+            onToggleFavourite={handleToggleFavourite}
+            cart={cart}
+            onAddToCart={handleAddToCart}
+            onUpdateCartQty={handleUpdateCartQty}
+            onOpenCart={() => setCartModalOpen(true)}
           />
         ) : (
           <MessOwnerDashboard 
@@ -350,6 +483,16 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Multi-Item Cart Modal */}
+      <CartModal
+        isOpen={cartModalOpen}
+        onClose={() => setCartModalOpen(false)}
+        cart={cart}
+        onUpdateQty={handleUpdateCartQty}
+        onClearCart={handleClearCart}
+        onPlaceOrder={handlePlaceOrder}
+      />
 
       {/* Your Orders Status Modal */}
       <YourOrdersModal 

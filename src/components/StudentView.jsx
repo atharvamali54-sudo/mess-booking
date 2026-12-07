@@ -17,13 +17,28 @@ import {
   Sparkles,
   Eye,
   ChevronRight,
-  BookOpen
+  BookOpen,
+  Search,
+  Heart,
+  ShoppingCart
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
-export default function StudentView({ messes, onPlaceOrder, subscriptions, onSkipMeal }) {
+export default function StudentView({
+  messes,
+  onPlaceOrder,
+  subscriptions,
+  onSkipMeal,
+  favourites = [],
+  onToggleFavourite,
+  cart = [],
+  onAddToCart,
+  onUpdateCartQty,
+  onOpenCart
+}) {
   const [selectedMess, setSelectedMess] = useState(null);
-  const [filter, setFilter] = useState('all'); // 'all', 'veg', 'nonveg', 'snacks', 'biryani', 'cake', 'under80'
+  const [filter, setFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [orderMess, setOrderMess] = useState(null);
   const [menuModalOpen, setMenuModalOpen] = useState(false);
@@ -39,8 +54,20 @@ export default function StudentView({ messes, onPlaceOrder, subscriptions, onSki
   });
   const [activeTab, setActiveTab] = useState('browse'); // 'browse', 'pass'
 
-  // Filtered messes / shops
+  // Filtered messes / shops (with Search & Favourites)
   const filteredMesses = messes.filter(m => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      const matchName = m.name?.toLowerCase().includes(q);
+      const matchLoc = m.location?.toLowerCase().includes(q);
+      const matchLunch =
+        m.todayLunch?.sabji1?.toLowerCase().includes(q) ||
+        m.todayLunch?.sabji2?.toLowerCase().includes(q);
+      const matchMenu = m.menuItems?.some(d => d.name?.toLowerCase().includes(q));
+      if (!matchName && !matchLoc && !matchLunch && !matchMenu) return false;
+    }
+
+    if (filter === 'favourites') return favourites.includes(m.id);
     if (filter === 'veg') return m.pureVeg || m.categories?.includes('veg');
     if (filter === 'nonveg') return !m.pureVeg || m.categories?.includes('nonveg');
     if (filter === 'snacks') return m.categoryType === 'snacks' || m.categories?.includes('snacks');
@@ -208,7 +235,29 @@ export default function StudentView({ messes, onPlaceOrder, subscriptions, onSki
 
       {/* Tab: Browse Cards */}
       {activeTab === 'browse' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
+          {/* Instant Search Bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="मेस किंवा पदार्थ शोधा... (उदा. वडापाव, इडली, बिर्याणी, अन्नपूर्णा, केक)"
+              className="w-full pl-10 pr-10 py-3 rounded-xl bg-white border border-slate-200 shadow-xs text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
           {/* Filters Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
             <div className="flex items-center gap-2 flex-wrap">
@@ -220,6 +269,14 @@ export default function StudentView({ messes, onPlaceOrder, subscriptions, onSki
                 }`}
               >
                 🍱 सर्व (All)
+              </button>
+              <button 
+                onClick={() => setFilter('favourites')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
+                  filter === 'favourites' ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
+                }`}
+              >
+                ❤️ आवडत्या ({favourites.length})
               </button>
               <button 
                 onClick={() => setFilter('veg')}
@@ -318,9 +375,25 @@ export default function StudentView({ messes, onPlaceOrder, subscriptions, onSki
                           </span>
                         )}
                       </div>
-                      <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold text-slate-800 flex items-center gap-1 shadow-md">
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        {item.rating} ({item.reviewsCount})
+                      <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                        <div className="bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold text-slate-800 flex items-center gap-1 shadow-md">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          {item.rating} ({item.reviewsCount})
+                        </div>
+                        {onToggleFavourite && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleFavourite(item.id)}
+                            className={`p-1.5 rounded-full shadow-md backdrop-blur-sm transition ${
+                              favourites.includes(item.id)
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-white/95 text-slate-500 hover:text-rose-600'
+                            }`}
+                            title={favourites.includes(item.id) ? 'आवडत्या यादीतून काढा' : 'आवडत्या यादीत सेव्ह करा'}
+                          >
+                            <Heart className={`w-4 h-4 ${favourites.includes(item.id) ? 'fill-white' : ''}`} />
+                          </button>
+                        )}
                       </div>
                       <div className="absolute bottom-2 left-3 right-3 bg-black/60 backdrop-blur-sm text-white px-3 py-1.5 rounded-lg text-xs flex items-center justify-between">
                         <span className="flex items-center gap-1">
@@ -404,37 +477,63 @@ export default function StudentView({ messes, onPlaceOrder, subscriptions, onSki
 
                           {/* Menu Item Rows */}
                           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                            {item.menuItems.map(dish => (
-                              <div 
-                                key={dish.id}
-                                className="bg-slate-50 hover:bg-orange-50/50 p-2 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2 transition"
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className="text-base">{dish.image}</span>
-                                  <div>
-                                    <div className="text-xs font-bold text-slate-800 line-clamp-1">{dish.name}</div>
-                                    <div className="text-xs font-extrabold text-orange-600">₹{dish.price}</div>
+                            {item.menuItems.map(dish => {
+                              const cartItem = cart.find(c => c.id === dish.id);
+                              return (
+                                <div 
+                                  key={dish.id}
+                                  className="bg-slate-50 hover:bg-orange-50/50 p-2 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2 transition"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-base shrink-0">{dish.image}</span>
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-bold text-slate-800 line-clamp-1">{dish.name}</div>
+                                      <div className="text-xs font-extrabold text-orange-600">₹{dish.price}</div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {onAddToCart && (
+                                      cartItem ? (
+                                        <div className="flex items-center gap-1 bg-slate-900 text-white rounded-lg px-1.5 py-0.5 text-[11px] font-bold">
+                                          <button
+                                            type="button"
+                                            onClick={() => onUpdateCartQty(dish.id, cartItem.qty - 1)}
+                                            className="px-1 hover:text-amber-400"
+                                          >
+                                            -
+                                          </button>
+                                          <span>{cartItem.qty}</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => onUpdateCartQty(dish.id, cartItem.qty + 1)}
+                                            className="px-1 hover:text-amber-400"
+                                          >
+                                            +
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => onAddToCart(item, dish)}
+                                          className="px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-800 transition whitespace-nowrap"
+                                          title="कार्टमध्ये टाका"
+                                        >
+                                          + Add
+                                        </button>
+                                      )
+                                    )}
+                                    <button
+                                      onClick={() => handleOpenItemOrder(item, dish, 'delivery')}
+                                      className="px-2 py-1 rounded-lg bg-orange-600 text-white text-[10px] font-bold hover:bg-orange-700 transition whitespace-nowrap shadow-xs"
+                                      title="थेट ऑर्डर करा (+₹5)"
+                                    >
+                                      Order
+                                    </button>
                                   </div>
                                 </div>
-
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    onClick={() => handleOpenItemOrder(item, dish, 'pickup')}
-                                    className="px-2 py-1 rounded-lg border border-orange-600 text-orange-600 text-[10px] font-bold hover:bg-orange-100 transition whitespace-nowrap"
-                                    title="Self-Pickup (फ्री)"
-                                  >
-                                    Pickup
-                                  </button>
-                                  <button
-                                    onClick={() => handleOpenItemOrder(item, dish, 'delivery')}
-                                    className="px-2.5 py-1 rounded-lg bg-orange-600 text-white text-[10px] font-bold hover:bg-orange-700 transition whitespace-nowrap shadow-xs"
-                                    title="रूमवर मागवा (+₹5)"
-                                  >
-                                    Order
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
 
                           {/* "See Full Menu" Button for Snacks/Biryani/Cake */}
@@ -772,6 +871,32 @@ export default function StudentView({ messes, onPlaceOrder, subscriptions, onSki
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Floating Bottom Cart Bar */}
+      {cart.length > 0 && onOpenCart && (
+        <div className="fixed bottom-4 left-4 right-4 z-40 max-w-xl mx-auto">
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="w-full bg-slate-900 hover:bg-slate-800 text-white rounded-2xl p-3.5 shadow-2xl border border-slate-700 flex items-center justify-between transition"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-orange-600 flex items-center justify-center">
+                <ShoppingCart className="w-5 h-5 text-white" />
+              </div>
+              <div className="text-left">
+                <div className="text-xs font-black">
+                  {cart.reduce((s, i) => s + i.qty, 0)} पदार्थ कार्टमध्ये • ₹{cart.reduce((s, i) => s + i.price * i.qty, 0)}
+                </div>
+                <div className="text-[11px] text-slate-300 line-clamp-1">{cart[0]?.shop?.name}</div>
+              </div>
+            </div>
+            <span className="bg-orange-600 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1">
+              Checkout <ChevronRight className="w-4 h-4" />
+            </span>
+          </button>
         </div>
       )}
     </div>
