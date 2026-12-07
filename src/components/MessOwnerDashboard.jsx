@@ -325,6 +325,13 @@ export default function MessOwnerDashboard({
                     </div>
                     <div className="text-slate-600">{order.mealType} × {order.quantity} थाळी</div>
                     <div className="text-slate-500 italic">पत्ता: {order.address}</div>
+                    <div className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                      order.paymentStatus?.includes('Paid')
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      💳 {order.paymentStatus || 'Cash on Receipt'}
+                    </div>
                   </div>
 
                   {/* Actions for Mess Owner */}

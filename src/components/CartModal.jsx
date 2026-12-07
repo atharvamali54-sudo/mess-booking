@@ -8,9 +8,12 @@ import {
   Store,
   Truck,
   CheckCircle,
-  MapPin
+  MapPin,
+  CreditCard,
+  Banknote
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { initiateRazorpayPayment } from '../services/paymentService';
 
 export default function CartModal({
   isOpen,
@@ -21,6 +24,9 @@ export default function CartModal({
   onPlaceOrder
 }) {
   const [orderMode, setOrderMode] = useState('delivery'); // 'delivery' or 'pickup'
+  const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' or 'cash'
+  const [isPaying, setIsPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
   const [studentDetails, setStudentDetails] = useState({
     name: 'अथर्व माळी',
     phone: '9876543210',
@@ -35,14 +41,38 @@ export default function CartModal({
   const deliveryFee = orderMode === 'delivery' && cart.length > 0 ? (shop?.deliveryExtraCharge || 5) : 0;
   const grandTotal = subtotal + deliveryFee;
 
-  const handleCheckout = (e) => {
+  const handleCheckout = async (e) => {
     e.preventDefault();
     if (cart.length === 0 || !shop) return;
 
+    setPaymentError('');
+    const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
     const itemsSummary = cart.map((c) => `${c.qty}× ${c.name}`).join(', ');
+    let paymentStatusText = 'Cash on Pickup / Delivery';
+    let razorpayPaymentId = null;
+
+    if (paymentMethod === 'razorpay') {
+      setIsPaying(true);
+      try {
+        const res = await initiateRazorpayPayment({
+          amountInRupees: grandTotal,
+          receiptId: orderId,
+          customerName: studentDetails.name,
+          customerPhone: studentDetails.phone,
+          description: `${shop.name}: ${itemsSummary}`
+        });
+        paymentStatusText = `Paid Online (Razorpay: ${res.paymentId})`;
+        razorpayPaymentId = res.paymentId;
+      } catch (err) {
+        setPaymentError(err.message || 'पेमेंट पूर्ण होऊ शकले नाही.');
+        setIsPaying(false);
+        return;
+      }
+      setIsPaying(false);
+    }
 
     const newOrder = {
-      id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: orderId,
       studentName: studentDetails.name,
       studentPhone: studentDetails.phone,
       messId: shop.id,
@@ -57,7 +87,8 @@ export default function CartModal({
       tokenNumber: `TK-${Math.floor(10 + Math.random() * 89)}`,
       address: orderMode === 'delivery' ? studentDetails.address : 'मेस/शॉपवर स्वतः येऊन घेणार (Self-Pickup)',
       orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      paymentStatus: 'Cash / UPI on Receipt'
+      paymentStatus: paymentStatusText,
+      razorpayPaymentId
     };
 
     onPlaceOrder(newOrder);
@@ -226,6 +257,44 @@ export default function CartModal({
                 </div>
               </div>
 
+              {/* Payment Method */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">पेमेंट पद्धत (Payment Method):</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('razorpay')}
+                    className={`p-3 rounded-xl border-2 text-left transition ${
+                      paymentMethod === 'razorpay' ? 'border-emerald-600 bg-emerald-50/50' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <CreditCard className="w-4 h-4 text-emerald-600" /> Razorpay Online
+                    </div>
+                    <div className="text-[11px] text-emerald-700 font-semibold mt-1">UPI / GPay / PhonePe / Card</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('cash')}
+                    className={`p-3 rounded-xl border-2 text-left transition ${
+                      paymentMethod === 'cash' ? 'border-orange-600 bg-orange-50/50' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <Banknote className="w-4 h-4 text-orange-600" /> Cash on Receipt
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-semibold mt-1">जेवण मिळाल्यावर रोख</div>
+                  </button>
+                </div>
+              </div>
+
+              {paymentError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl p-3 font-medium">
+                  ⚠️ {paymentError}
+                </div>
+              )}
+
               {/* Bill Summary */}
               <div className="bg-orange-50 border border-orange-200 rounded-xl p-3 text-xs space-y-1.5">
                 <div className="flex justify-between text-slate-600">
@@ -253,10 +322,15 @@ export default function CartModal({
             <button
               type="submit"
               form="cart-checkout-form"
-              className="w-full py-3 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2"
+              disabled={isPaying}
+              className="w-full py-3 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2"
             >
               <CheckCircle className="w-4 h-4" />
-              कार्ट ऑर्डर कन्फर्म करा (₹{grandTotal})
+              {isPaying
+                ? 'Razorpay उघडत आहे...'
+                : paymentMethod === 'razorpay'
+                ? `Razorpay ने पेमेंट करा (₹${grandTotal})`
+                : `कार्ट ऑर्डर कन्फर्म करा (₹${grandTotal})`}
             </button>
           </div>
         )}
