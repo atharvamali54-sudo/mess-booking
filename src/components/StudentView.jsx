@@ -112,6 +112,7 @@ export default function StudentView({
   subscriptions,
   onSkipMeal,
   onBuyMonthlyPass,
+  onToggleAttendance,
   favourites = [],
   onToggleFavourite,
   cart = [],
@@ -450,6 +451,72 @@ export default function StudentView({
               आजचे जेवण Skip करा (Leave Notice)
             </button>
           </div>
+
+          {/* Tiffin Attendance Calendar (मासिक हजेरी कॅलेंडर) */}
+          {currentSub && (
+            <div className="mt-6 pt-6 border-t border-slate-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-black text-slate-900 flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-orange-600" />
+                    मासिक टिफिन हजेरी कॅलेंडर (Tiffin Calendar)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    दिवसावर क्लिक करून ✅ जेवण घेतले किंवा ⏸️ सुट्टी (Skip) नोंदवा
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-bold">
+                  <span className="flex items-center gap-1 text-emerald-700">✅ जेवण घेतले</span>
+                  <span className="flex items-center gap-1 text-amber-700">⏸️ सुट्टी</span>
+                  <span className="flex items-center gap-1 text-slate-500">⬜ बाकी</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-6 sm:grid-cols-10 gap-2">
+                {Array.from({ length: 30 }, (_, idx) => {
+                  const dayNum = idx + 1;
+                  const log = currentSub.attendanceLog || {};
+                  const todayDate = new Date().getDate();
+                  const defaultStatus =
+                    dayNum < todayDate
+                      ? dayNum % 9 === 0
+                        ? 'skipped'
+                        : 'taken'
+                      : 'pending';
+                  const status = log[dayNum] || defaultStatus;
+
+                  return (
+                    <button
+                      key={dayNum}
+                      type="button"
+                      onClick={() => {
+                        if (!onToggleAttendance) return;
+                        const next =
+                          status === 'taken'
+                            ? 'skipped'
+                            : status === 'skipped'
+                            ? 'pending'
+                            : 'taken';
+                        onToggleAttendance(currentSub.id, dayNum, next);
+                      }}
+                      className={`p-2 rounded-xl border text-center transition flex flex-col items-center justify-center gap-0.5 ${
+                        status === 'taken'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                          : status === 'skipped'
+                          ? 'bg-amber-50 border-amber-300 text-amber-800'
+                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="text-[11px] font-black">{dayNum}</span>
+                      <span className="text-xs">
+                        {status === 'taken' ? '✅' : status === 'skipped' ? '⏸️' : '⬜'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Student's Own Referral Code + Buy New Monthly Pass Form */}
           <div className="mt-6 pt-6 border-t border-slate-200 grid grid-cols-1 lg:grid-cols-3 gap-5">

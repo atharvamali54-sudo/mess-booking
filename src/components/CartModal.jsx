@@ -23,6 +23,7 @@ export default function CartModal({
   onUpdateQty,
   onClearCart,
   onPlaceOrder,
+  onAddToCart,
   currentUser
 }) {
   const [orderMode, setOrderMode] = useState('delivery'); // 'delivery' or 'pickup'
@@ -193,6 +194,34 @@ export default function CartModal({
                   </div>
                 ))}
               </div>
+
+              {/* Quick Cart Add-ons (ताक ₹15, एक्स्ट्रा चपाती ₹10, गुलाबजाम ₹20) */}
+              {onAddToCart && shop && (
+                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2">
+                  <div className="text-[11px] font-black text-amber-900">
+                    ➕ सोबत हेही घ्या (Quick Add-ons):
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: 'addon-chaas', name: 'थंड ताक (Chaas)', price: 15, image: '🥛' },
+                      { id: 'addon-chapati', name: 'एक्स्ट्रा चपाती', price: 10, image: '🫓' },
+                      { id: 'addon-jamun', name: 'गुलाबजाम (१ नग)', price: 20, image: '🍮' },
+                      { id: 'addon-raita', name: 'दही / रायता', price: 25, image: '🥣' }
+                    ].map((addon) => (
+                      <button
+                        key={addon.id}
+                        type="button"
+                        onClick={() => onAddToCart(shop, addon)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-orange-50 border border-amber-300 text-[11px] font-bold text-slate-800 flex items-center gap-1 shadow-2xs transition"
+                      >
+                        <span>{addon.image}</span>
+                        <span>{addon.name}</span>
+                        <span className="text-orange-600 font-black">+₹{addon.price}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Delivery Mode */}
               <div>

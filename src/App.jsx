@@ -437,6 +437,44 @@ export default function App() {
     saveFirebaseCollection(DB_PATHS.SUBS, updated);
   };
 
+  // Toggle Tiffin Calendar Day Attendance (taken / skipped / pending)
+  const handleToggleAttendance = (subId, dayNum, nextStatus) => {
+    const updated = subscriptions.map((s) => {
+      if (s.id !== subId) return s;
+      return {
+        ...s,
+        attendanceLog: {
+          ...(s.attendanceLog || {}),
+          [dayNum]: nextStatus
+        }
+      };
+    });
+    setSubscriptions(updated);
+    saveFirebaseCollection(DB_PATHS.SUBS, updated);
+  };
+
+  // 1-Click Reorder from Your Orders
+  const handleReorder = (order) => {
+    const shop = messes.find((m) => m.id === order.messId) || {
+      id: order.messId,
+      name: order.messName,
+      deliveryExtraCharge: order.deliveryFee || 5
+    };
+    const unitPrice = Math.max(10, Math.round((order.basePrice || order.totalAmount) / (order.quantity || 1)));
+    setCart([
+      {
+        id: `reorder-${Date.now()}`,
+        name: order.mealType,
+        price: unitPrice,
+        image: '🍱',
+        qty: order.quantity || 1,
+        shop
+      }
+    ]);
+    setOrdersModalOpen(false);
+    setCartModalOpen(true);
+  };
+
   // Toggle Favourite Mess / Shop
   const handleToggleFavourite = (messId) => {
     const updated = favourites.includes(messId)
@@ -753,6 +791,7 @@ export default function App() {
             subscriptions={subscriptions}
             onSkipMeal={handleSkipMeal}
             onBuyMonthlyPass={handleBuyMonthlyPass}
+            onToggleAttendance={handleToggleAttendance}
             favourites={favourites}
             onToggleFavourite={handleToggleFavourite}
             cart={cart}
@@ -809,6 +848,7 @@ export default function App() {
         onUpdateQty={handleUpdateCartQty}
         onClearCart={handleClearCart}
         onPlaceOrder={handlePlaceOrder}
+        onAddToCart={handleAddToCart}
         currentUser={currentUser}
       />
 
@@ -820,6 +860,7 @@ export default function App() {
         onAddReview={handleAddReview}
         onCancelOrder={handleCancelOrder}
         onSubmitTicket={handleSubmitTicket}
+        onReorder={handleReorder}
         onCallMess={(order) => {
           setOrdersModalOpen(false);
           handleStartMaskedCall('owner', order, `${order.messName} (Masked)`);

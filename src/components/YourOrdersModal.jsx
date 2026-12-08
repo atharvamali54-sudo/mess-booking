@@ -13,9 +13,12 @@ import {
   Download,
   LifeBuoy,
   XCircle,
-  Timer
+  Timer,
+  RotateCcw,
+  Bike
 } from 'lucide-react';
 import OrderStatus3D from './OrderStatus3D';
+import LiveScooterTrackerModal from './LiveScooterTrackerModal';
 
 const downloadOrderReceipt = (order) => {
   const html = `<!DOCTYPE html>
@@ -61,7 +64,8 @@ export default function YourOrdersModal({
   onCallMess,
   onAddReview,
   onCancelOrder,
-  onSubmitTicket
+  onSubmitTicket,
+  onReorder
 }) {
   const [reviewingOrderId, setReviewingOrderId] = useState(null);
   const [rating, setRating] = useState(5);
@@ -70,6 +74,7 @@ export default function YourOrdersModal({
   const [issueType, setIssueType] = useState('जेवणाला उशीर होत आहे');
   const [issueMsg, setIssueMsg] = useState('');
   const [ticketSentMsg, setTicketSentMsg] = useState('');
+  const [trackingOrder, setTrackingOrder] = useState(null);
   const [nowMs, setNowMs] = useState(Date.now());
 
   useEffect(() => {
@@ -194,16 +199,27 @@ export default function YourOrdersModal({
                   {/* 3D Animated Order Status */}
                   {!isCancelled && <OrderStatus3D status={order.status} mode={order.mode} />}
 
-                  {/* Live 20-Min ETA Countdown when Preparing or Ready */}
+                  {/* Live 20-Min ETA Countdown + Live Scooter Map Tracking when Preparing or Ready */}
                   {(isPreparing || isReady) && (
-                    <div className="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-xs text-sky-900 font-bold flex items-center justify-between gap-2">
+                    <div className="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-xs text-sky-900 font-bold flex flex-wrap items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5">
                         <Timer className="w-4 h-4 text-sky-600 animate-pulse" />
                         जेवण ~{etaMinsLeft} मिनिटांत पोहोचेल (Live ETA)
                       </span>
-                      <span className="text-[11px] bg-white px-2 py-0.5 rounded-lg border border-sky-200 font-mono">
-                        ~{etaMinsLeft}m
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {!isPickup && (
+                          <button
+                            type="button"
+                            onClick={() => setTrackingOrder(order)}
+                            className="px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs"
+                          >
+                            <Bike className="w-3.5 h-3.5" /> Live Track करा
+                          </button>
+                        )}
+                        <span className="text-[11px] bg-white px-2 py-0.5 rounded-lg border border-sky-200 font-mono">
+                          ~{etaMinsLeft}m
+                        </span>
+                      </div>
                     </div>
                   )}
 
@@ -268,15 +284,26 @@ export default function YourOrdersModal({
                     </button>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => downloadOrderReceipt(order)}
                       className="py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>बिल डाउनलोड करा (Receipt)</span>
+                      <span>बिल (Receipt)</span>
                     </button>
+
+                    {onReorder && (
+                      <button
+                        type="button"
+                        onClick={() => onReorder(order)}
+                        className="py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>पुन्हा ऑर्डर करा</span>
+                      </button>
+                    )}
 
                     {onSubmitTicket && (
                       <button
@@ -288,7 +315,7 @@ export default function YourOrdersModal({
                         className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition"
                       >
                         <LifeBuoy className="w-3.5 h-3.5 text-orange-600" />
-                        <span>मदत / तक्रार (Help)</span>
+                        <span>मदत / तक्रार</span>
                       </button>
                     )}
                   </div>
@@ -444,6 +471,13 @@ export default function YourOrdersModal({
           </button>
         </div>
       </div>
+
+      {/* Live Scooter Map Tracking Modal */}
+      <LiveScooterTrackerModal
+        isOpen={Boolean(trackingOrder)}
+        onClose={() => setTrackingOrder(null)}
+        order={trackingOrder}
+      />
     </div>
   );
 }
