@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   IndianRupee,
   Truck,
@@ -6,11 +6,30 @@ import {
   Store,
   Ticket,
   TrendingUp,
-  CheckCircle2
+  CheckCircle2,
+  Clock,
+  Plus,
+  Edit3,
+  Phone,
+  MapPin,
+  Search,
+  Utensils,
+  CreditCard
 } from 'lucide-react';
+import AdminShopEditorModal from './AdminShopEditorModal';
 
-export default function AdminDashboard({ messes, orders, subscriptions }) {
-  // Helper to get categoryType for an order's mess/shop
+export default function AdminDashboard({
+  messes,
+  orders,
+  subscriptions,
+  onSaveShop,
+  onToggleListingPaid
+}) {
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders', 'shops', 'fees'
+  const [orderSearch, setOrderSearch] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingShop, setEditingShop] = useState(null);
+
   const getShopForOrder = (messId) => messes.find((m) => m.id === messId);
 
   // Calculate per-order commission breakdown
@@ -18,13 +37,8 @@ export default function AdminDashboard({ messes, orders, subscriptions }) {
     const shop = getShopForOrder(order.messId);
     const categoryType = shop?.categoryType || 'mess';
     const isMess = categoryType === 'mess';
-
-    // Rule 1: +₹5 Delivery Fee
     const deliveryEarnings = order.deliveryFee || 0;
-
-    // Rule 2: 10% Commission on Cake, Biryani, and Snacks (0% on regular Mess Thali)
     const itemCommission = !isMess ? Math.round((order.basePrice || 0) * 0.10) : 0;
-
     const totalAdminFromOrder = deliveryEarnings + itemCommission;
     const ownerNetPayout = (order.totalAmount || 0) - totalAdminFromOrder;
 
@@ -38,16 +52,35 @@ export default function AdminDashboard({ messes, orders, subscriptions }) {
     };
   });
 
+  // Search filter for customer bookings
+  const filteredOrderRows = orderRows.filter((o) => {
+    const q = orderSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      o.studentName?.toLowerCase().includes(q) ||
+      o.studentPhone?.includes(q) ||
+      o.messName?.toLowerCase().includes(q) ||
+      o.address?.toLowerCase().includes(q) ||
+      o.id?.toLowerCase().includes(q) ||
+      o.tokenNumber?.toLowerCase().includes(q)
+    );
+  });
+
+  // ₹299 Listing Fee stats (Paid vs Pending)
+  const paidShopsCount = messes.filter((m) => m.listingPaid !== false).length;
+  const unpaidShopsCount = messes.length - paidShopsCount;
+  const listingCollected = paidShopsCount * 299;
+  const listingPending = unpaidShopsCount * 299;
+
   // Totals for the 4 revenue streams
   const totalDeliveryEarnings = orderRows.reduce((s, o) => s + o.deliveryEarnings, 0);
   const totalItemCommission = orderRows.reduce((s, o) => s + o.itemCommission, 0);
-  const listingPlanRevenue = messes.length * 299; // Rule 3: ₹299/month per Mess/Shop
-  const referralBonusRevenue = subscriptions.length * 100; // Rule 4: ₹100 per Monthly Pass
+  const referralBonusRevenue = subscriptions.length * 100;
 
   const grandTotalRevenue =
     totalDeliveryEarnings +
     totalItemCommission +
-    listingPlanRevenue +
+    listingCollected +
     referralBonusRevenue;
 
   return (
@@ -57,24 +90,24 @@ export default function AdminDashboard({ messes, orders, subscriptions }) {
         <div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-2">
             <TrendingUp className="w-3.5 h-3.5" />
-            Platform Admin • तुमची कमाई डॅशबोर्ड
+            Master Admin Portal • संपूर्ण नियंत्रण
           </span>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            एकूण प्लॅटफॉर्म कमाई (Total Commission)
+            Admin Portal & कमाई डॅशबोर्ड
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 mt-1">
-            Delivery Fee (+₹5) + 10% Cake/Biryani/Snacks + ₹299 Listing + ₹100 Pass Referral
+            ₹२९९ शुल्क ट्रॅकर, नवीन रेस्टॉरंट/कॅफे/मेस, फोटो व मेनू एडिटर, आणि ग्राहकांचा संपूर्ण तपशील
           </p>
         </div>
 
-        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-6 py-4 text-right min-w-[200px]">
-          <div className="text-xs text-amber-300 font-bold uppercase tracking-wider">एकूण उत्पन्न (Grand Total)</div>
+        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-6 py-4 text-right min-w-[210px]">
+          <div className="text-xs text-amber-300 font-bold uppercase tracking-wider">जमा झालेली कमाई (Collected)</div>
           <div className="text-3xl sm:text-4xl font-black text-white flex items-center justify-end gap-1 mt-1">
             <IndianRupee className="w-7 h-7 text-emerald-400" />
             {grandTotalRevenue}
           </div>
-          <div className="text-[11px] text-emerald-300 font-semibold mt-0.5">
-            {orders.length} ऑर्डर्स • {messes.length} दुकाने • {subscriptions.length} पास
+          <div className="text-[11px] text-amber-200 font-semibold mt-0.5">
+            येणे बाकी (₹299 Unpaid): ₹{listingPending}
           </div>
         </div>
       </div>
@@ -99,18 +132,19 @@ export default function AdminDashboard({ messes, orders, subscriptions }) {
           </div>
           <div className="text-2xl font-black text-slate-900">₹{totalItemCommission}</div>
           <div className="text-[11px] text-purple-600 font-semibold">
-            {orderRows.filter((o) => o.itemCommission > 0).length} नॉन-मेस ऑर्डर्सवरून १०%
+            नॉन-मेस ऑर्डर्सवरून १०%
           </div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>३. Monthly Listing Plan (₹299)</span>
+            <span>३. ₹299 Monthly Listing</span>
             <Store className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="text-2xl font-black text-slate-900">₹{listingPlanRevenue}</div>
-          <div className="text-[11px] text-blue-600 font-semibold">
-            {messes.length} मेस/दुकाने × ₹299 / महिना
+          <div className="text-2xl font-black text-slate-900">₹{listingCollected}</div>
+          <div className="text-[11px] font-semibold flex items-center gap-2">
+            <span className="text-emerald-600">✅ {paidShopsCount} Paid</span>
+            <span className="text-rose-600">⏳ {unpaidShopsCount} Unpaid</span>
           </div>
         </div>
 
@@ -121,82 +155,316 @@ export default function AdminDashboard({ messes, orders, subscriptions }) {
           </div>
           <div className="text-2xl font-black text-slate-900">₹{referralBonusRevenue}</div>
           <div className="text-[11px] text-emerald-600 font-semibold">
-            {subscriptions.length} सक्रिय पास × ₹100 बोनस
+            {subscriptions.length} पास × ₹100 बोनस
           </div>
         </div>
       </div>
 
-      {/* Per-Order Commission Ledger Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">प्रत्येक ऑर्डरचा कमिशन हिशोब (Order Commission Ledger)</h2>
-            <p className="text-xs text-slate-500">तुमची कमाई आणि मेस मालकाचा निव्वळ हिस्सा (Net Payout)</p>
-          </div>
+      {/* Admin Navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-1">
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('orders')}
+            className={`pb-2.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'orders'
+                ? 'border-orange-600 text-orange-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <IndianRupee className="w-4 h-4" />
+            ग्राहक ऑर्डर्स व संपूर्ण तपशील ({orders.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('shops')}
+            className={`pb-2.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'shops'
+                ? 'border-orange-600 text-orange-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Store className="w-4 h-4" />
+            रेस्टॉरंट / मेस / फोटो व मेनू ({messes.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('fees')}
+            className={`pb-2.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'fees'
+                ? 'border-orange-600 text-orange-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <CreditCard className="w-4 h-4" />
+            ₹२९९ शुल्क हिशोब ({unpaidShopsCount} बाकी)
+          </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th className="p-3">ऑर्डर / टोकन</th>
-                <th className="p-3">मेस / दुकान</th>
-                <th className="p-3">प्रकार</th>
-                <th className="p-3">एकूण बिल</th>
-                <th className="p-3">Delivery (+₹5)</th>
-                <th className="p-3">10% कमिशन</th>
-                <th className="p-3 text-emerald-700">तुमची कमाई</th>
-                <th className="p-3">मालकाला देय</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orderRows.map((row) => (
-                <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="p-3 font-bold text-slate-800">
-                    {row.tokenNumber}
-                    <div className="text-[10px] text-slate-400 font-normal">{row.id}</div>
-                  </td>
-                  <td className="p-3 font-semibold text-slate-700 max-w-[180px] truncate">{row.messName}</td>
-                  <td className="p-3">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      row.categoryType === 'mess'
-                        ? 'bg-orange-100 text-orange-700'
-                        : 'bg-purple-100 text-purple-700'
-                    }`}>
-                      {row.categoryType}
+        <button
+          type="button"
+          onClick={() => {
+            setEditingShop(null);
+            setEditorOpen(true);
+          }}
+          className="mb-1.5 px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition"
+        >
+          <Plus className="w-4 h-4" /> नवीन रेस्टॉरंट / कॅफे / मेस जोडा
+        </button>
+      </div>
+
+      {/* TAB 1: FULL CUSTOMER BOOKING DETAILS & COMMISSION LEDGER */}
+      {activeTab === 'orders' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                सर्व ग्राहकांचे बुकिंग तपशील (Full Customer Order Details)
+              </h2>
+              <p className="text-xs text-slate-500">
+                कोणी, केव्हा, कोणाकडून, किती किमतीची ऑर्डर केली — मोबाईल नंबर व पूर्ण पत्त्यासह
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                placeholder="ग्राहक नाव, नंबर, मेस किंवा पत्ता शोधा..."
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {filteredOrderRows.map((row) => (
+              <div
+                key={row.id}
+                className="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
+              >
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-slate-900 text-white font-mono font-bold">
+                      {row.tokenNumber} • {row.id}
                     </span>
-                  </td>
-                  <td className="p-3 font-bold text-slate-900">₹{row.totalAmount}</td>
-                  <td className="p-3 text-orange-600 font-semibold">₹{row.deliveryEarnings}</td>
-                  <td className="p-3 text-purple-600 font-semibold">
-                    {row.itemCommission > 0 ? `₹${row.itemCommission} (10%)` : '₹0 (Mess)'}
-                  </td>
-                  <td className="p-3 font-black text-emerald-700">₹{row.totalAdminFromOrder}</td>
-                  <td className="p-3 font-bold text-slate-700">₹{row.ownerNetPayout}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                    <span className="font-bold text-slate-600 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-orange-500" />
+                      {row.orderTime}
+                      {row.deliverySlot ? ` • (${row.deliverySlot})` : ''}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      row.paymentStatus?.includes('Paid')
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      💳 {row.paymentStatus}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+                      {row.status}
+                    </span>
+                  </div>
 
-      {/* Mess Monthly Listing Status */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
-        <h2 className="text-base font-bold text-slate-800">₹299 Monthly Listing Plan स्थिती ({messes.length} दुकाने)</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {messes.map((m) => (
-            <div key={m.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-              <div className="min-w-0 pr-2">
-                <div className="font-bold text-slate-800 truncate">{m.name}</div>
-                <div className="text-[11px] text-slate-500">{m.ownerName}</div>
+                  {/* Full Customer Info */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200 space-y-0.5">
+                      <div className="text-[10px] uppercase font-bold text-slate-400">ग्राहक (Customer Details)</div>
+                      <div className="font-extrabold text-slate-900 text-sm">{row.studentName}</div>
+                      <div className="text-emerald-700 font-bold flex items-center gap-1">
+                        <Phone className="w-3.5 h-3.5" /> {row.studentPhone}
+                      </div>
+                      <div className="text-slate-600 flex items-start gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-0.5" />
+                        <span>{row.address}</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200 space-y-0.5">
+                      <div className="text-[10px] uppercase font-bold text-slate-400">कोणाकडून आणि काय ऑर्डर केले?</div>
+                      <div className="font-extrabold text-orange-700">{row.messName}</div>
+                      <div className="font-semibold text-slate-800">
+                        🍽️ {row.mealType} × {row.quantity}
+                      </div>
+                      <div className="text-slate-500">
+                        मोड: {row.mode === 'pickup' ? '🏪 Self-Pickup' : '🚚 Room Delivery (+₹5)'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Price & Commission Breakdown Box */}
+                <div className="bg-white p-3 rounded-xl border border-slate-200 min-w-[210px] space-y-1 shrink-0">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">एकूण बिल:</span>
+                    <span className="font-black text-slate-900 text-sm">₹{row.totalAmount}</span>
+                  </div>
+                  <div className="flex justify-between text-orange-600">
+                    <span>Delivery (+₹5):</span>
+                    <span className="font-bold">₹{row.deliveryEarnings}</span>
+                  </div>
+                  <div className="flex justify-between text-purple-600">
+                    <span>10% कमिशन:</span>
+                    <span className="font-bold">₹{row.itemCommission}</span>
+                  </div>
+                  <div className="border-t border-slate-100 pt-1 flex justify-between text-emerald-700 font-black">
+                    <span>तुमची कमाई:</span>
+                    <span>₹{row.totalAdminFromOrder}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600 font-semibold">
+                    <span>मालकाला देय:</span>
+                    <span>₹{row.ownerNetPayout}</span>
+                  </div>
+                </div>
               </div>
-              <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
-                <CheckCircle2 className="w-3 h-3" /> ₹299/mo
-              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: SHOPS, PHOTOS & FULL MENU MANAGEMENT */}
+      {activeTab === 'shops' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {messes.map((shop) => (
+            <div
+              key={shop.id}
+              className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between"
+            >
+              <div>
+                <div className="relative h-36 bg-slate-100">
+                  <img src={shop.image} alt={shop.name} className="w-full h-full object-cover" />
+                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900/80 text-white uppercase">
+                    {shop.categoryType}
+                  </span>
+                  <span className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    shop.listingPaid !== false
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-rose-600 text-white'
+                  }`}>
+                    {shop.listingPaid !== false ? '✅ ₹299 Paid' : '⏳ ₹299 Unpaid'}
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-1.5 text-xs">
+                  <h3 className="font-bold text-sm text-slate-900 line-clamp-1">{shop.name}</h3>
+                  <p className="text-slate-500">मालक: {shop.ownerName} • {shop.ownerPhone}</p>
+                  <p className="text-slate-500 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-orange-500 shrink-0" /> {shop.location}
+                  </p>
+                  <div className="pt-1 flex items-center gap-2 text-[11px] font-bold text-orange-700">
+                    <Utensils className="w-3.5 h-3.5" />
+                    <span>
+                      {shop.menuItems && shop.menuItems.length > 0
+                        ? `${shop.menuItems.length} मेनू आयटम्स उपलब्ध`
+                        : 'मेस थाळी मेनू सेट'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 pt-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingShop(shop);
+                    setEditorOpen(true);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+                  फोटो आणि संपूर्ण मेनू एडिट करा
+                </button>
+              </div>
             </div>
           ))}
         </div>
-      </div>
+      )}
+
+      {/* TAB 3: ₹299 MONTHLY LISTING FEE TRACKER (PAID / UNPAID) */}
+      {activeTab === 'fees' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">₹२९९ मासिक लिस्टिंग शुल्क हिशोब (Paid vs Unpaid)</h2>
+              <p className="text-xs text-slate-500">
+                कोणत्या मेस मालकाने ₹२९९ दिले आणि कोणी दिले नाहीत — बटनावर क्लिक करून स्टेटस बदला
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs font-bold">
+              <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                जमा: ₹{listingCollected} ({paidShopsCount})
+              </span>
+              <span className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">
+                बाकी: ₹{listingPending} ({unpaidShopsCount})
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <th className="p-3">मेस / रेस्टॉरंट नाव</th>
+                  <th className="p-3">मालक व मोबाईल</th>
+                  <th className="p-3">मासिक शुल्क</th>
+                  <th className="p-3">स्थिती (Status)</th>
+                  <th className="p-3">ॲक्शन (बदला)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {messes.map((shop) => {
+                  const isPaid = shop.listingPaid !== false;
+                  return (
+                    <tr key={shop.id} className="border-b border-slate-100 hover:bg-slate-50">
+                      <td className="p-3 font-bold text-slate-800">{shop.name}</td>
+                      <td className="p-3 text-slate-600">
+                        <div>{shop.ownerName}</div>
+                        <div className="text-[11px] font-mono text-slate-500">{shop.ownerPhone}</div>
+                      </td>
+                      <td className="p-3 font-black text-slate-900">₹299 / महिना</td>
+                      <td className="p-3">
+                        {isPaid ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> पैसे जमा (Paid)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">
+                            <Clock className="w-3.5 h-3.5" /> येणे बाकी (Unpaid)
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        <button
+                          type="button"
+                          onClick={() => onToggleListingPaid && onToggleListingPaid(shop.id)}
+                          className={`px-3 py-1.5 rounded-lg font-bold text-xs transition ${
+                            isPaid
+                              ? 'bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                          }`}
+                        >
+                          {isPaid ? 'Unpaid मार्क करा' : '✅ Paid मार्क करा'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Add / Edit Shop + Photo + Full Menu Modal */}
+      <AdminShopEditorModal
+        isOpen={editorOpen}
+        onClose={() => setEditorOpen(false)}
+        initialShop={editingShop}
+        onSave={(savedShop, isEditing) => {
+          onSaveShop && onSaveShop(savedShop, isEditing);
+        }}
+      />
     </div>
   );
 }

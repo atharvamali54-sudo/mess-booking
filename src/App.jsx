@@ -342,6 +342,24 @@ export default function App() {
     saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
   };
 
+  // Admin: Add or Edit Shop (Photo, Details, Full Menu)
+  const handleAdminSaveShop = (savedShop, isEditing) => {
+    const updated = isEditing
+      ? messes.map((m) => (m.id === savedShop.id ? savedShop : m))
+      : [savedShop, ...messes];
+    setMesses(updated);
+    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
+  };
+
+  // Admin: Toggle ₹299 Monthly Listing Fee Paid / Unpaid
+  const handleToggleListingPaid = (messId) => {
+    const updated = messes.map((m) =>
+      m.id === messId ? { ...m, listingPaid: m.listingPaid === false } : m
+    );
+    setMesses(updated);
+    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
+  };
+
   // Submit a Customer Review & Rating
   const handleAddReview = (messId, orderId, rating, comment) => {
     const updatedMesses = messes.map((m) => {
@@ -546,6 +564,8 @@ export default function App() {
             messes={messes}
             orders={orders}
             subscriptions={subscriptions}
+            onSaveShop={handleAdminSaveShop}
+            onToggleListingPaid={handleToggleListingPaid}
           />
         ) : (
           <MessOwnerDashboard 

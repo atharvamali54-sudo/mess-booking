@@ -47,6 +47,7 @@ export default function StudentView({
   const [orderMess, setOrderMess] = useState(null);
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [menuMess, setMenuMess] = useState(null);
+  const [menuSearch, setMenuSearch] = useState('');
   const [orderMode, setOrderMode] = useState('delivery'); // 'delivery' or 'pickup'
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [selectedItemName, setSelectedItemName] = useState('Full Lunch Thali');
@@ -965,21 +966,50 @@ export default function StudentView({
                 </div>
               )}
 
-              {/* If Snacks / Biryani / Cake -> Show Menu Items list */}
-              {menuMess.menuItems && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-black uppercase text-slate-700">उपलब्ध पदार्थांची यादी व दर:</h3>
+              {/* Show Menu Items list for Big Hotels, Cafes, Snacks, Biryani, Cake (or Mess with extra items) */}
+              {menuMess.menuItems && menuMess.menuItems.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-black uppercase text-slate-700">
+                      उपलब्ध पदार्थांची यादी व दर ({menuMess.menuItems.length}):
+                    </h3>
+                  </div>
+
+                  {menuMess.menuItems.length > 4 && (
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={menuSearch}
+                        onChange={(e) => setMenuSearch(e.target.value)}
+                        placeholder="मेनूमध्ये पदार्थ शोधा..."
+                        className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      />
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 gap-2">
-                    {menuMess.menuItems.map(dish => (
-                      <div key={dish.id} className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">{dish.image}</span>
-                          <div>
-                            <span className="font-bold text-slate-800">{dish.name}</span>
+                    {menuMess.menuItems
+                      .filter((d) => !menuSearch.trim() || d.name.toLowerCase().includes(menuSearch.trim().toLowerCase()))
+                      .map(dish => (
+                      <div key={dish.id} className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-lg shrink-0">{dish.image || '🍽️'}</span>
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-800 block truncate">{dish.name}</span>
                             <div className="text-xs font-black text-orange-600">₹{dish.price}</div>
                           </div>
                         </div>
-                        <div className="flex gap-1.5">
+                        <div className="flex gap-1.5 shrink-0">
+                          {onAddToCart && (
+                            <button
+                              type="button"
+                              onClick={() => onAddToCart(menuMess, dish)}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition"
+                            >
+                              + Add
+                            </button>
+                          )}
                           <button
                             onClick={() => {
                               setMenuModalOpen(false);
@@ -996,7 +1026,7 @@ export default function StudentView({
                             }}
                             className="px-3 py-1.5 rounded-lg bg-orange-600 text-white font-bold text-xs hover:bg-orange-700 transition shadow-sm"
                           >
-                            Order (+₹5)
+                            Order
                           </button>
                         </div>
                       </div>
