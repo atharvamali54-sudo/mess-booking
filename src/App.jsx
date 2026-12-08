@@ -35,7 +35,9 @@ import {
   saveUserPrefs,
   loadSessionUser,
   saveSessionUser,
-  registerAuthAccountInDb
+  registerAuthAccountInDb,
+  subscribeAuthAccounts,
+  updateAuthCredentialsInDb
 } from './services/dbService';
 import { requestNotificationPermission, showAppNotification } from './services/notificationService';
 
@@ -47,6 +49,7 @@ export default function App() {
   const [subscriptions, setSubscriptions] = useState(initialSubscriptions);
   const [tickets, setTickets] = useState([]);
   const [payouts, setPayouts] = useState([]);
+  const [authAccounts, setAuthAccounts] = useState({});
   const [favourites, setFavourites] = useState([]);
   const [cart, setCart] = useState([]);
   const [cartModalOpen, setCartModalOpen] = useState(false);
@@ -224,6 +227,7 @@ export default function App() {
     const unsubSubs = subscribeFirebaseCollection(DB_PATHS.SUBS, initialSubscriptions, setSubscriptions);
     const unsubTickets = subscribeFirebaseCollection(DB_PATHS.TICKETS, [], setTickets);
     const unsubPayouts = subscribeFirebaseCollection(DB_PATHS.PAYOUTS, [], setPayouts);
+    const unsubAuth = subscribeAuthAccounts(setAuthAccounts);
 
     return () => {
       unsubMesses();
@@ -231,6 +235,7 @@ export default function App() {
       unsubSubs();
       unsubTickets();
       unsubPayouts();
+      unsubAuth();
     };
   }, []);
 
@@ -350,6 +355,25 @@ export default function App() {
     const updated = [newPayout, ...payouts];
     setPayouts(updated);
     saveFirebaseCollection(DB_PATHS.PAYOUTS, updated);
+  };
+
+  // Admin: Update Mess Owner or Delivery Boy mobile number & password in Firebase RTDB
+  const handleUpdateCredentials = async (payload) => {
+    await updateAuthCredentialsInDb(payload);
+    if (payload.role === 'owner' && payload.messId) {
+      const updatedMesses = messes.map((m) =>
+        m.id === payload.messId
+          ? {
+              ...m,
+              ownerName: payload.name || m.ownerName,
+              ownerPhone: `+91 ${payload.phone}`,
+              ownerPin: payload.pin
+            }
+          : m
+      );
+      setMesses(updatedMesses);
+      saveFirebaseCollection(DB_PATHS.MESSES, updatedMesses);
+    }
   };
 
   // Trigger / send 4-digit Delivery OTP to Customer when Delivery Man clicks "Delivered"
@@ -728,10 +752,12 @@ export default function App() {
             subscriptions={subscriptions}
             payouts={payouts}
             tickets={tickets}
+            authAccounts={authAccounts}
             onSaveShop={handleAdminSaveShop}
             onToggleListingPaid={handleToggleListingPaid}
             onSettlePayout={handleSettlePayout}
             onResolveTicket={handleResolveTicket}
+            onUpdateCredentials={handleUpdateCredentials}
           />
         ) : role === 'delivery' ? (
           <DeliveryPartnerDashboard

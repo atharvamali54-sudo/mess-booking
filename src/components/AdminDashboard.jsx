@@ -14,7 +14,8 @@ import {
   MapPin,
   Search,
   Utensils,
-  CreditCard
+  CreditCard,
+  KeyRound
 } from 'lucide-react';
 import AdminShopEditorModal from './AdminShopEditorModal';
 
@@ -24,15 +25,22 @@ export default function AdminDashboard({
   subscriptions,
   payouts = [],
   tickets = [],
+  authAccounts = {},
   onSaveShop,
   onToggleListingPaid,
   onSettlePayout,
-  onResolveTicket
+  onResolveTicket,
+  onUpdateCredentials
 }) {
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders', 'shops', 'fees'
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders', 'shops', 'fees', 'payouts', 'tickets', 'credentials'
   const [orderSearch, setOrderSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingShop, setEditingShop] = useState(null);
+
+  // Credential editor state (Mess Owner & Delivery Boy)
+  const [credModal, setCredModal] = useState(null); // { oldKey, role, messId, title, name, phone, pin }
+  const [credError, setCredError] = useState('');
+  const [credSavedMsg, setCredSavedMsg] = useState('');
 
   const getShopForOrder = (messId) => messes.find((m) => m.id === messId);
 
@@ -233,6 +241,22 @@ export default function AdminDashboard({
           >
             <Ticket className="w-4 h-4" />
             ग्राहक तक्रारी ({tickets.filter((t) => t.status !== 'Resolved').length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('credentials');
+              setCredSavedMsg('');
+            }}
+            className={`pb-2.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'credentials'
+                ? 'border-orange-600 text-orange-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <KeyRound className="w-4 h-4" />
+            लॉगिन व पासवर्ड (Owners & Delivery)
           </button>
         </div>
 
@@ -592,6 +616,250 @@ export default function AdminDashboard({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB 6: MESS OWNER & DELIVERY BOY MOBILE + PASSWORD MANAGER */}
+      {activeTab === 'credentials' && (
+        <div className="space-y-6">
+          {credSavedMsg && (
+            <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold p-3 rounded-xl">
+              {credSavedMsg}
+            </div>
+          )}
+
+          {/* 1. Mess Owners */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                👨‍🍳 मेस मालक मोबाईल नंबर व पासवर्ड (Mess Owners)
+              </h2>
+              <p className="text-xs text-slate-500">
+                कोणत्याही मेस मालकाचा लॉगिन मोबाईल नंबर आणि पासवर्ड इथून बदला.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                    <th className="p-3">मेस / दुकान</th>
+                    <th className="p-3">मालक</th>
+                    <th className="p-3">लॉगिन मोबाईल नंबर</th>
+                    <th className="p-3">पासवर्ड / पिन</th>
+                    <th className="p-3">बदला</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {messes.map((shop) => {
+                    const acc = authAccounts[`owner_${shop.id}`];
+                    const currentPhone = (acc?.phone || shop.ownerPhone || '').replace(/\D/g, '').slice(-10);
+                    const currentPin = acc?.pin || shop.ownerPin || '1234';
+                    return (
+                      <tr key={shop.id} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="p-3 font-bold text-slate-900">{shop.name}</td>
+                        <td className="p-3 text-slate-700">{acc?.name || shop.ownerName}</td>
+                        <td className="p-3 font-mono font-bold text-slate-800">{currentPhone || '—'}</td>
+                        <td className="p-3 font-mono font-bold text-indigo-700">{currentPin}</td>
+                        <td className="p-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCredError('');
+                              setCredModal({
+                                oldKey: `owner_${shop.id}`,
+                                role: 'owner',
+                                messId: shop.id,
+                                title: `मेस मालक बदला: ${shop.name}`,
+                                name: acc?.name || shop.ownerName || 'मेस मालक',
+                                phone: currentPhone,
+                                pin: currentPin
+                              });
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" /> नंबर / पासवर्ड बदला
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 2. Delivery Boys */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-800">
+                  🛵 डिलिव्हरी बॉय मोबाईल नंबर व पासवर्ड (Delivery Partners)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  नवीन डिलिव्हरी बॉय जोडा किंवा जुन्या डिलिव्हरी बॉयचा मोबाईल व पासवर्ड बदला.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCredError('');
+                  setCredModal({
+                    oldKey: null,
+                    role: 'delivery',
+                    messId: null,
+                    title: 'नवीन Delivery Boy जोडा',
+                    name: '',
+                    phone: '',
+                    pin: '1234'
+                  });
+                }}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+              >
+                <Plus className="w-4 h-4" /> नवीन Delivery Boy जोडा
+              </button>
+            </div>
+
+            {(() => {
+              const riders = Object.entries(authAccounts).filter(([, acc]) => acc?.role === 'delivery');
+              if (riders.length === 0) {
+                return (
+                  <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
+                    अजून एकही Delivery Boy नोंदवलेला नाही. वरील बटणावर क्लिक करून नवीन Delivery Boy जोडा (किंवा डिफॉल्ट लॉगिन पिन `1234`).
+                  </div>
+                );
+              }
+              return (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                        <th className="p-3">डिलिव्हरी बॉय नाव</th>
+                        <th className="p-3">लॉगिन मोबाईल नंबर</th>
+                        <th className="p-3">पासवर्ड / पिन</th>
+                        <th className="p-3">बदला</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {riders.map(([key, rider]) => (
+                        <tr key={key} className="border-b border-slate-100 hover:bg-slate-50">
+                          <td className="p-3 font-bold text-slate-900">{rider.name || 'डिलिव्हरी पार्टनर'}</td>
+                          <td className="p-3 font-mono font-bold text-slate-800">{rider.phone}</td>
+                          <td className="p-3 font-mono font-bold text-indigo-700">{rider.pin}</td>
+                          <td className="p-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCredError('');
+                                setCredModal({
+                                  oldKey: key,
+                                  role: 'delivery',
+                                  messId: null,
+                                  title: `Delivery Boy बदला: ${rider.name || rider.phone}`,
+                                  name: rider.name || '',
+                                  phone: rider.phone || '',
+                                  pin: rider.pin || '1234'
+                                });
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" /> नंबर / पासवर्ड बदला
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* Credential Edit Modal */}
+      {credModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setCredError('');
+              const cleanPhone = (credModal.phone || '').replace(/\D/g, '').slice(-10);
+              if (cleanPhone.length !== 10) {
+                setCredError('कृपया वैध १०-अंकी मोबाईल नंबर टाका.');
+                return;
+              }
+              if (!credModal.pin || credModal.pin.trim().length < 4) {
+                setCredError('पासवर्ड / पिन किमान ४ अंकांचा असावा.');
+                return;
+              }
+              if (onUpdateCredentials) {
+                await onUpdateCredentials({
+                  oldKey: credModal.oldKey,
+                  role: credModal.role,
+                  messId: credModal.messId,
+                  name: credModal.name,
+                  phone: cleanPhone,
+                  pin: credModal.pin.trim()
+                });
+              }
+              setCredSavedMsg(`✅ ${credModal.title} — मोबाईल नंबर (${cleanPhone}) व पासवर्ड अपडेट झाला!`);
+              setCredModal(null);
+            }}
+            className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3 text-xs"
+          >
+            <h3 className="text-base font-black text-slate-900">🔐 {credModal.title}</h3>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">नाव:</label>
+              <input
+                type="text"
+                required
+                value={credModal.name}
+                onChange={(e) => setCredModal({ ...credModal, name: e.target.value })}
+                placeholder="नाव टाका"
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">नवीन मोबाईल नंबर (10 अंक):</label>
+              <input
+                type="tel"
+                maxLength={10}
+                required
+                value={credModal.phone}
+                onChange={(e) => setCredModal({ ...credModal, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                placeholder="9876543210"
+                className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">नवीन पासवर्ड / पिन (किमान ४ अंक):</label>
+              <input
+                type="text"
+                required
+                minLength={4}
+                value={credModal.pin}
+                onChange={(e) => setCredModal({ ...credModal, pin: e.target.value })}
+                placeholder="उदा. 4321"
+                className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold"
+              />
+            </div>
+            {credError && <div className="text-rose-600 font-bold">{credError}</div>}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="submit"
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-md"
+              >
+                सेव्ह करा ✅
+              </button>
+              <button
+                type="button"
+                onClick={() => setCredModal(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+              >
+                रद्द करा
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

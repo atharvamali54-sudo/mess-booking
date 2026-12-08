@@ -291,6 +291,41 @@ export const verifyAuthAccountInDb = async ({
   };
 };
 
+// Subscribe to all Auth Accounts in Firebase RTDB (for Admin credential management)
+export const subscribeAuthAccounts = (onData) => {
+  const nodeRef = ref(database, DB_PATHS.AUTH_ACCOUNTS);
+  return onValue(nodeRef, (snapshot) => {
+    onData(snapshot.exists() ? snapshot.val() : {});
+  });
+};
+
+// Admin: Update or create Mess Owner / Delivery Boy mobile number & password in Firebase RTDB
+export const updateAuthCredentialsInDb = async ({ oldKey, role, phone, pin, name, messId = null }) => {
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  const newKey =
+    role === 'admin'
+      ? 'admin_master'
+      : role === 'owner'
+      ? `owner_${messId}`
+      : `delivery_${cleanPhone}`;
+
+  const updatedObj = {
+    role,
+    phone: cleanPhone,
+    pin: String(pin).trim(),
+    name: name?.trim() || (role === 'owner' ? 'मेस मालक' : 'डिलिव्हरी पार्टनर'),
+    messId: messId || null,
+    verified: true,
+    updatedAt: Date.now()
+  };
+
+  if (oldKey && oldKey !== newKey) {
+    await set(ref(database, `${DB_PATHS.AUTH_ACCOUNTS}/${oldKey}`), null);
+  }
+  await set(ref(database, `${DB_PATHS.AUTH_ACCOUNTS}/${newKey}`), updatedObj);
+  return { key: newKey, account: updatedObj };
+};
+
 // Session-only login persistence (does NOT use localStorage)
 const SESSION_USER_KEY = 'mess_booking_session_user_v1';
 
