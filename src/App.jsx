@@ -292,6 +292,13 @@ export default function App() {
     alert('तुमची सुट्टी नोंदवली गेली आहे! हे जेवण वाया जाणार नाही आणि पुढे वाढवले जाईल.');
   };
 
+  // Buy Monthly Mess Pass (with optional Referral Code -> ₹100 Referral Bonus)
+  const handleBuyMonthlyPass = (newSub) => {
+    const updated = [newSub, ...subscriptions];
+    setSubscriptions(updated);
+    saveFirebaseCollection(DB_PATHS.SUBS, updated);
+  };
+
   // Toggle Favourite Mess / Shop
   const handleToggleFavourite = (messId) => {
     const updated = favourites.includes(messId)
@@ -599,6 +606,7 @@ export default function App() {
             onPlaceOrder={handlePlaceOrder}
             subscriptions={subscriptions}
             onSkipMeal={handleSkipMeal}
+            onBuyMonthlyPass={handleBuyMonthlyPass}
             favourites={favourites}
             onToggleFavourite={handleToggleFavourite}
             cart={cart}

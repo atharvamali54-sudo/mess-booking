@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getDatabase, ref, onValue, set } from 'firebase/database';
+import { getDatabase, ref, onValue, set, get } from 'firebase/database';
 
 // Same Firebase Realtime Database project used in atharvamali54-sudo/gharmita-in
 const firebaseConfig = {
@@ -20,7 +20,9 @@ export const DB_PATHS = {
   MESSES: 'settings/messBooking/messes',
   ORDERS: 'settings/messBooking/orders',
   SUBS: 'settings/messBooking/subscriptions',
-  USER_PREFS: 'settings/messBooking/userPrefs'
+  USER_PREFS: 'settings/messBooking/userPrefs',
+  AUTH_ACCOUNTS: 'settings/messBooking/authAccounts',
+  LOGIN_OTPS: 'settings/messBooking/loginOtps'
 };
 
 const normalizeArray = (val) => {
@@ -99,6 +101,169 @@ export const saveUserPrefs = async (phone, prefs) => {
     console.error('[Firebase userPrefs error]:', err);
     return false;
   }
+};
+
+// Send & store 4-digit Mobile OTP in Firebase RTDB
+export const requestLoginOtpInDb = async (phone, role) => {
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  if (cleanPhone.length !== 10) {
+    return { ok: false, message: 'वैध १०-अंकी मोबाईल नंबर टाका.' };
+  }
+  const otp = String(Math.floor(1000 + Math.random() * 9000));
+  try {
+    await set(ref(database, `${DB_PATHS.LOGIN_OTPS}/${role}_${cleanPhone}`), {
+      otp,
+      phone: cleanPhone,
+      role,
+      createdAt: Date.now()
+    });
+    return { ok: true, otp };
+  } catch (err) {
+    console.error('[Firebase OTP request error]:', err);
+    return { ok: false, message: 'OTP पाठवताना तांत्रिक अडचण आली.' };
+  }
+};
+
+// Verify 4-digit Mobile OTP against Firebase RTDB
+export const verifyLoginOtpInDb = async (phone, role, enteredOtp) => {
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  try {
+    const otpRef = ref(database, `${DB_PATHS.LOGIN_OTPS}/${role}_${cleanPhone}`);
+    const snap = await get(otpRef);
+    if (!snap.exists()) {
+      return { ok: false, message: 'आधी "OTP पाठवा" बटणावर क्लिक करा.' };
+    }
+    const data = snap.val();
+    const isExpired = Date.now() - (data.createdAt || 0) > 10 * 60 * 1000;
+    if (isExpired) {
+      return { ok: false, message: 'OTP ची मुदत संपली आहे. नवीन OTP पाठवा.' };
+    }
+    if (String(data.otp).trim() !== String(enteredOtp).trim()) {
+      return { ok: false, message: '❌ चुकीचा OTP! कृपया बरोबर ४-अंकी OTP टाका.' };
+    }
+    await set(otpRef, null);
+    return { ok: true };
+  } catch (err) {
+    console.error('[Firebase OTP verify error]:', err);
+    return { ok: false, message: 'OTP तपासताना त्रुटी आली.' };
+  }
+};
+
+// Register account in Firebase RTDB
+export const registerAuthAccountInDb = async ({ role, phone, pin, name, messId = null }) => {
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  const accountKey =
+    role === 'admin'
+      ? 'admin_master'
+      : role === 'owner'
+      ? `owner_${messId}`
+      : `student_${cleanPhone}`;
+
+  const accountObj = {
+    role,
+    phone: cleanPhone,
+    pin: String(pin).trim(),
+    name: name?.trim() || '',
+    messId: messId || null,
+    referralCode: `REF-${cleanPhone.slice(-4)}`,
+    verified: true,
+    updatedAt: Date.now()
+  };
+
+  await set(ref(database, `${DB_PATHS.AUTH_ACCOUNTS}/${accountKey}`), accountObj);
+  return accountObj;
+};
+
+// Verify Customer / Mess Owner / Admin login credentials against Firebase RTDB
+export const verifyAuthAccountInDb = async ({
+  role,
+  phone,
+  pin,
+  name,
+  messId = null,
+  fallbackMessOwnerPhone = '',
+  fallbackMessOwnerName = ''
+}) => {
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  const accountKey =
+    role === 'admin'
+      ? 'admin_master'
+      : role === 'owner'
+      ? `owner_${messId}`
+      : `student_${cleanPhone}`;
+
+  const accRef = ref(database, `${DB_PATHS.AUTH_ACCOUNTS}/${accountKey}`);
+  const snap = await get(accRef);
+
+  if (!snap.exists()) {
+    // Seed default Admin or pre-existing Mess Owner once in Firebase RTDB
+    if (role === 'admin') {
+      const defaultAdmin = {
+        role: 'admin',
+        phone: '9876543210',
+        pin: 'admin2026',
+        name: 'अथर्व माळी (Admin)',
+        messId: null,
+        verified: true
+      };
+      await set(accRef, defaultAdmin);
+      if (String(pin).trim() !== defaultAdmin.pin || cleanPhone !== defaultAdmin.phone) {
+        return {
+          ok: false,
+          message: '❌ चुकीचा Admin मोबाईल नंबर किंवा पासवर्ड! (डिफॉल्ट: 9876543210 / admin2026)'
+        };
+      }
+      return { ok: true, account: defaultAdmin };
+    }
+
+    if (role === 'owner' && messId) {
+      const ownerPhoneClean = (fallbackMessOwnerPhone || cleanPhone).replace(/\D/g, '').slice(-10);
+      const defaultOwner = {
+        role: 'owner',
+        phone: ownerPhoneClean,
+        pin: '1234',
+        name: fallbackMessOwnerName || 'मेस मालक',
+        messId,
+        verified: true
+      };
+      await set(accRef, defaultOwner);
+      if (String(pin).trim() !== defaultOwner.pin) {
+        return {
+          ok: false,
+          message: '❌ चुकीचा मालक पिन! (डिफॉल्ट डेमो पिन: 1234)'
+        };
+      }
+      if (ownerPhoneClean && cleanPhone !== ownerPhoneClean) {
+        return {
+          ok: false,
+          message: `❌ या मेससाठी नोंदवलेला मोबाईल नंबर जुळत नाही (${ownerPhoneClean.slice(0, 2)}XXXXXX${ownerPhoneClean.slice(-2)}).`
+        };
+      }
+      return { ok: true, account: defaultOwner };
+    }
+
+    return {
+      ok: false,
+      notRegistered: true,
+      message: 'हा मोबाईल नंबर नोंदवलेला नाही. कृपया "नवीन नोंदणी / OTP Login" वापरा.'
+    };
+  }
+
+  const record = snap.val();
+  if (cleanPhone && record.phone && cleanPhone !== record.phone) {
+    return { ok: false, message: '❌ नोंदवलेला मोबाईल नंबर जुळत नाही.' };
+  }
+  if (String(pin).trim() !== String(record.pin).trim()) {
+    return { ok: false, message: '❌ चुकीचा पासवर्ड / पिन! कृपया बरोबर पासवर्ड टाका.' };
+  }
+
+  return {
+    ok: true,
+    account: {
+      ...record,
+      name: name?.trim() || record.name
+    }
+  };
 };
 
 // Session-only login persistence (does NOT use localStorage)

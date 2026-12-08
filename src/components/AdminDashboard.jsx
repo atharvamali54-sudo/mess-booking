@@ -75,7 +75,10 @@ export default function AdminDashboard({
   // Totals for the 4 revenue streams
   const totalDeliveryEarnings = orderRows.reduce((s, o) => s + o.deliveryEarnings, 0);
   const totalItemCommission = orderRows.reduce((s, o) => s + o.itemCommission, 0);
-  const referralBonusRevenue = subscriptions.length * 100;
+  const referralBonusRevenue = subscriptions.reduce(
+    (sum, sub) => sum + (sub.referralBonus !== undefined ? Number(sub.referralBonus) || 0 : 100),
+    0
+  );
 
   const grandTotalRevenue =
     totalDeliveryEarnings +

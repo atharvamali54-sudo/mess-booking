@@ -33,6 +33,7 @@ export default function StudentView({
   onPlaceOrder,
   subscriptions,
   onSkipMeal,
+  onBuyMonthlyPass,
   favourites = [],
   onToggleFavourite,
   cart = [],
@@ -59,6 +60,15 @@ export default function StudentView({
   const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' or 'cash'
   const [isPaying, setIsPaying] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+
+  // Buy Monthly Mess Pass + Referral Code state
+  const messOnlyList = messes.filter((m) => m.categoryType === 'mess');
+  const [passMessId, setPassMessId] = useState(messOnlyList[0]?.id || 'mess-1');
+  const [passPlanType, setPassPlanType] = useState('1time'); // '1time' (30 meals) or '2time' (60 meals)
+  const [referralCode, setReferralCode] = useState('');
+  const [passPayMethod, setPassPayMethod] = useState('razorpay');
+  const [buyingPass, setBuyingPass] = useState(false);
+  const [passSuccessMsg, setPassSuccessMsg] = useState('');
   const [studentDetails, setStudentDetails] = useState({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
@@ -183,7 +193,82 @@ export default function StudentView({
     }
   };
 
-  const currentSub = subscriptions[0] || null;
+  const cleanUserPhone = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
+  const mySubs = subscriptions.filter(
+    (s) => (s.studentPhone || '').replace(/\D/g, '').slice(-10) === cleanUserPhone
+  );
+  const currentSub = mySubs[0] || subscriptions[0] || null;
+  const myReferralCode = currentUser?.referralCode || (cleanUserPhone ? `REF-${cleanUserPhone.slice(-4)}` : 'MESS100');
+
+  const selectedPassMess = messOnlyList.find((m) => m.id === passMessId) || messOnlyList[0] || messes[0];
+  const basePassPrice =
+    passPlanType === '2time'
+      ? Number(selectedPassMess?.monthlyPrice || 2600) + 1600
+      : Number(selectedPassMess?.monthlyPrice || 2600);
+  const hasValidReferral = referralCode.trim().length >= 4;
+  const finalPassPrice = hasValidReferral ? Math.max(500, basePassPrice - 100) : basePassPrice;
+
+  const handleBuyPass = async (e) => {
+    e.preventDefault();
+    if (!selectedPassMess || !onBuyMonthlyPass) return;
+    setPassSuccessMsg('');
+    setBuyingPass(true);
+
+    let paymentStatusText = 'Cash at Mess';
+    let razorpayPaymentId = null;
+
+    if (passPayMethod === 'razorpay') {
+      try {
+        const res = await initiateRazorpayPayment({
+          amountInRupees: finalPassPrice,
+          receiptId: `PASS_${Date.now()}`,
+          customerName: currentUser?.name || 'विद्यार्थी',
+          customerPhone: cleanUserPhone || '9876543210',
+          description: `${selectedPassMess.name} - Monthly Mess Pass`
+        });
+        paymentStatusText = `Paid Online (Razorpay: ${res.paymentId})`;
+        razorpayPaymentId = res.paymentId;
+      } catch (err) {
+        setBuyingPass(false);
+        alert(err?.message || 'पेमेंट रद्द केले.');
+        return;
+      }
+    }
+
+    const totalMeals = passPlanType === '2time' ? 60 : 30;
+    const newSub = {
+      id: `SUB-${Date.now()}`,
+      studentName: currentUser?.name || 'विद्यार्थी',
+      studentPhone: cleanUserPhone || '9876543210',
+      messId: selectedPassMess.id,
+      messName: selectedPassMess.name,
+      plan: passPlanType === '2time' ? '२ वेळचा मासिक पास (60 Meals)' : '१ वेळचा मासिक पास (30 Meals)',
+      totalMeals,
+      usedMeals: 0,
+      remainingMeals: totalMeals,
+      skippedMeals: 0,
+      amountPaid: finalPassPrice,
+      referralCodeUsed: hasValidReferral ? referralCode.trim().toUpperCase() : '',
+      referralBonus: hasValidReferral ? 100 : 0,
+      paymentStatus: paymentStatusText,
+      razorpayPaymentId,
+      qrToken: `QR-${Math.floor(1000 + Math.random() * 9000)}-PASS`,
+      purchasedAt: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+    };
+
+    onBuyMonthlyPass(newSub);
+    setBuyingPass(false);
+    setReferralCode('');
+    setPassSuccessMsg(
+      `🎉 ${selectedPassMess.name} चा मासिक पास अ‍ॅक्टिव्ह झाला आहे! ${hasValidReferral ? '(₹100 Referral Bonus लागू!)' : ''}`
+    );
+
+    try {
+      confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -275,6 +360,129 @@ export default function StudentView({
             >
               आजचे जेवण Skip करा (Leave Notice)
             </button>
+          </div>
+
+          {/* Student's Own Referral Code + Buy New Monthly Pass Form */}
+          <div className="mt-6 pt-6 border-t border-slate-200 grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {/* Share Referral Code Box */}
+            <div className="bg-gradient-to-br from-purple-600 to-indigo-700 text-white rounded-2xl p-5 space-y-3 shadow-md">
+              <div className="text-xs font-bold uppercase tracking-wider text-purple-200">
+                🎁 मित्रासोबत शेअर करा & कमवा
+              </div>
+              <h3 className="text-lg font-black">तुमचा Referral Code:</h3>
+              <div className="bg-white/15 border border-white/30 rounded-xl px-4 py-3 font-mono font-black text-xl tracking-widest text-center select-all">
+                {myReferralCode}
+              </div>
+              <p className="text-xs text-purple-100 leading-relaxed">
+                तुमचा मित्र हा कोड वापरून नवीन मासिक मेस पास खरेदी करेल तेव्हा पासवर <strong>₹100 सूट</strong> मिळेल आणि Admin ला ₹100 Referral Bonus नोंदवला जाईल!
+              </p>
+            </div>
+
+            {/* Buy New Monthly Mess Pass Form */}
+            <form
+              onSubmit={handleBuyPass}
+              className="lg:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-black text-slate-900">
+                  🎟️ नवीन मासिक मेस पास खरेदी करा (Buy Monthly Pass)
+                </h3>
+                <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+                  अंतिम किंमत: ₹{finalPassPrice}
+                </span>
+              </div>
+
+              {passSuccessMsg && (
+                <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold p-3 rounded-xl">
+                  {passSuccessMsg}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">मेस निवडा:</label>
+                  <select
+                    value={passMessId}
+                    onChange={(e) => setPassMessId(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+                  >
+                    {messOnlyList.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} (₹{m.monthlyPrice}/महिना)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">प्लॅन निवडा:</label>
+                  <select
+                    value={passPlanType}
+                    onChange={(e) => setPassPlanType(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+                  >
+                    <option value="1time">१ वेळचा पास (30 Meals • ₹{selectedPassMess?.monthlyPrice || 2600})</option>
+                    <option value="2time">२ वेळचा पास (60 Meals • ₹{Number(selectedPassMess?.monthlyPrice || 2600) + 1600})</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    मित्राचा Referral Code (₹100 सूट):
+                  </label>
+                  <input
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    placeholder="उदा. MESS100 किंवा REF-4321"
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-mono uppercase"
+                  />
+                  {hasValidReferral && (
+                    <div className="text-[11px] font-bold text-emerald-700 mt-1">
+                      ✅ Referral Code लागू झाला! ₹100 सूट मिळाली.
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">पेमेंट पद्धत:</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPassPayMethod('razorpay')}
+                      className={`py-2 px-2 rounded-xl border font-bold text-[11px] ${
+                        passPayMethod === 'razorpay'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-300 bg-white text-slate-600'
+                      }`}
+                    >
+                      💳 Razorpay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPassPayMethod('cash')}
+                      className={`py-2 px-2 rounded-xl border font-bold text-[11px] ${
+                        passPayMethod === 'cash'
+                          ? 'border-orange-600 bg-orange-50 text-orange-800'
+                          : 'border-slate-300 bg-white text-slate-600'
+                      }`}
+                    >
+                      💵 मेसवर रोख
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={buyingPass}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 disabled:opacity-60 text-white font-black text-xs sm:text-sm shadow-md transition"
+              >
+                {buyingPass
+                  ? 'प्रोसेस होत आहे...'
+                  : `मासिक पास खरेदी करा (₹${finalPassPrice})`}
+              </button>
+            </form>
           </div>
         </div>
       )}

@@ -13,6 +13,7 @@ export default function RegisterMessModal({ isOpen, onClose, onRegisterMess }) {
     name: '',
     ownerName: '',
     ownerPhone: '',
+    ownerPin: '',
     categoryType: 'mess', // 'mess', 'snacks', 'biryani', 'cake'
     pureVeg: true,
     isHomeStyle: false,
@@ -45,6 +46,7 @@ export default function RegisterMessModal({ isOpen, onClose, onRegisterMess }) {
       name: form.name.trim(),
       ownerName: form.ownerName.trim(),
       ownerPhone: `+91 ${form.ownerPhone.replace(/\D/g, '').slice(-10)}`,
+      ownerPin: form.ownerPin.trim() || '1234',
       type:
         form.categoryType === 'mess'
           ? form.pureVeg ? 'Pure Veg Mess' : 'Veg & Non-Veg Mess'
@@ -206,6 +208,19 @@ export default function RegisterMessModal({ isOpen, onClose, onRegisterMess }) {
                 />
               </div>
             </div>
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">मालक लॉगिन पिन / पासवर्ड (किमान ४ अंक):</label>
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={form.ownerPin}
+              onChange={(e) => setForm({ ...form, ownerPin: e.target.value })}
+              placeholder="उदा. 1234 (हा पिन लॉगिनसाठी लागेल)"
+              className="w-full p-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+            />
           </div>
 
           <div>
