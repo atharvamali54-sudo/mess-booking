@@ -37,7 +37,8 @@ export default function StudentView({
   cart = [],
   onAddToCart,
   onUpdateCartQty,
-  onOpenCart
+  onOpenCart,
+  currentUser
 }) {
   const [selectedMess, setSelectedMess] = useState(null);
   const [filter, setFilter] = useState('all');
@@ -56,8 +57,8 @@ export default function StudentView({
   const [isPaying, setIsPaying] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [studentDetails, setStudentDetails] = useState({
-    name: 'अथर्व माळी',
-    phone: '9876543210',
+    name: currentUser?.name || '',
+    phone: currentUser?.phone || '',
     address: 'रूम नं. १०४, ओंकार हॉस्टेल, कॉलेज रोड'
   });
   const [activeTab, setActiveTab] = useState('browse'); // 'browse', 'pass'

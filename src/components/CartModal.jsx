@@ -21,7 +21,8 @@ export default function CartModal({
   cart,
   onUpdateQty,
   onClearCart,
-  onPlaceOrder
+  onPlaceOrder,
+  currentUser
 }) {
   const [orderMode, setOrderMode] = useState('delivery'); // 'delivery' or 'pickup'
   const [deliverySlot, setDeliverySlot] = useState('दुपारी २:०० वाजता');
@@ -29,8 +30,8 @@ export default function CartModal({
   const [isPaying, setIsPaying] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [studentDetails, setStudentDetails] = useState({
-    name: 'अथर्व माळी',
-    phone: '9876543210',
+    name: currentUser?.name || '',
+    phone: currentUser?.phone || '',
     address: 'रूम नं. १०४, ओंकार हॉस्टेल, कॉलेज रोड'
   });
 

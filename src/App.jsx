@@ -376,15 +376,24 @@ export default function App() {
 
   const handleLogin = (userObj) => {
     setCurrentUser(userObj);
+    setCart([]);
     saveLocalState('mess_booking_user_v1', userObj);
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setCart([]);
     saveLocalState('mess_booking_user_v1', null);
     setOrdersModalOpen(false);
     setCartModalOpen(false);
   };
+
+  // Filter orders for the currently logged-in student (each user sees only their own orders!)
+  const cleanUserPhone = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
+  const studentOrders = orders.filter((o) => {
+    const orderPhone = (o.studentPhone || '').replace(/\D/g, '').slice(-10);
+    return cleanUserPhone && orderPhone === cleanUserPhone;
+  });
 
   if (!currentUser) {
     return (
@@ -475,20 +484,22 @@ export default function App() {
               </button>
             )}
 
-            {/* "Your Orders" button */}
-            <button
-              onClick={() => setOrdersModalOpen(true)}
-              className="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-xs font-bold transition shadow-sm"
-              title="तुमच्या ऑर्डर्सचे स्टेटस पहा"
-            >
-              <ShoppingBag className="w-4 h-4 text-orange-600" />
-              <span>Your Orders</span>
-              {orders.length > 0 && (
-                <span className="w-5 h-5 rounded-full bg-orange-600 text-white text-[10px] font-black flex items-center justify-center shadow-sm">
-                  {orders.length}
-                </span>
-              )}
-            </button>
+            {/* "Your Orders" button (only for logged-in student's own orders) */}
+            {role === 'student' && (
+              <button
+                onClick={() => setOrdersModalOpen(true)}
+                className="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-xs font-bold transition shadow-sm"
+                title="तुमच्या ऑर्डर्सचे स्टेटस पहा"
+              >
+                <ShoppingBag className="w-4 h-4 text-orange-600" />
+                <span>Your Orders</span>
+                {studentOrders.length > 0 && (
+                  <span className="w-5 h-5 rounded-full bg-orange-600 text-white text-[10px] font-black flex items-center justify-center shadow-sm">
+                    {studentOrders.length}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Logged-in User Profile & Logout */}
             <div className="flex items-center gap-2 bg-slate-100 pl-3 pr-1.5 py-1 rounded-xl border border-slate-200">
@@ -528,6 +539,7 @@ export default function App() {
             onAddToCart={handleAddToCart}
             onUpdateCartQty={handleUpdateCartQty}
             onOpenCart={() => setCartModalOpen(true)}
+            currentUser={currentUser}
           />
         ) : role === 'admin' ? (
           <AdminDashboard
@@ -556,13 +568,14 @@ export default function App() {
         onUpdateQty={handleUpdateCartQty}
         onClearCart={handleClearCart}
         onPlaceOrder={handlePlaceOrder}
+        currentUser={currentUser}
       />
 
       {/* Your Orders Status Modal */}
       <YourOrdersModal 
         isOpen={ordersModalOpen}
         onClose={() => setOrdersModalOpen(false)}
-        orders={orders}
+        orders={studentOrders}
         onAddReview={handleAddReview}
         onCallMess={(order) => {
           setOrdersModalOpen(false);
