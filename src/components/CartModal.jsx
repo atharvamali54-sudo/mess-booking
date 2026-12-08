@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { initiateRazorpayPayment } from '../services/paymentService';
+import MapLocationPicker from './MapLocationPicker';
 
 export default function CartModal({
   isOpen,
@@ -32,8 +33,10 @@ export default function CartModal({
   const [studentDetails, setStudentDetails] = useState({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
+    buildingName: 'ओंकार हॉस्टेल',
     address: 'रूम नं. १०४, ओंकार हॉस्टेल, कॉलेज रोड'
   });
+  const [coords, setCoords] = useState({ lat: 18.5204, lng: 73.8567 });
 
   if (!isOpen) return null;
 
@@ -88,6 +91,8 @@ export default function CartModal({
       status: 'Pending',
       tokenNumber: `TK-${Math.floor(10 + Math.random() * 89)}`,
       deliverySlot: orderMode === 'delivery' ? deliverySlot : 'Self-Pickup',
+      buildingName: orderMode === 'delivery' ? studentDetails.buildingName : '',
+      coords: orderMode === 'delivery' ? coords : null,
       address: orderMode === 'delivery' ? studentDetails.address : 'मेस/शॉपवर स्वतः येऊन घेणार (Self-Pickup)',
       orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       paymentStatus: paymentStatusText,
@@ -249,20 +254,31 @@ export default function CartModal({
                 </div>
               )}
 
-              {/* Address if delivery */}
+              {/* Address + Exact Location on Map if delivery */}
               {orderMode === 'delivery' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">डिलिव्हरी पत्ता:</label>
-                  <div className="relative">
-                    <MapPin className="w-4 h-4 text-orange-500 absolute left-2.5 top-2.5" />
-                    <input
-                      type="text"
-                      required
-                      value={studentDetails.address}
-                      onChange={(e) => setStudentDetails({ ...studentDetails, address: e.target.value })}
-                      className="w-full text-xs p-2.5 pl-8 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
+                <div className="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">डिलिव्हरी पत्ता (Room / Floor):</label>
+                    <div className="relative">
+                      <MapPin className="w-4 h-4 text-orange-500 absolute left-2.5 top-2.5" />
+                      <input
+                        type="text"
+                        required
+                        value={studentDetails.address}
+                        onChange={(e) => setStudentDetails({ ...studentDetails, address: e.target.value })}
+                        className="w-full text-xs p-2.5 pl-8 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      />
+                    </div>
                   </div>
+
+                  <MapLocationPicker
+                    coords={coords}
+                    onChangeCoords={setCoords}
+                    buildingName={studentDetails.buildingName}
+                    onChangeBuildingName={(val) =>
+                      setStudentDetails({ ...studentDetails, buildingName: val })
+                    }
+                  />
                 </div>
               )}
 

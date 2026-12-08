@@ -18,8 +18,11 @@ import {
   X,
   PhoneForwarded,
   Volume2,
-  VolumeX
+  VolumeX,
+  Map as MapIcon
 } from 'lucide-react';
+import OrderStatus3D from './OrderStatus3D';
+import DeliveryRouteMapModal from './DeliveryRouteMapModal';
 
 // Web Audio API pleasant two-tone order bell chime (no external MP3 needed)
 const playOrderBellSound = () => {
@@ -144,8 +147,9 @@ export default function MessOwnerDashboard({
   const messOrders = orders.filter(o => o.messId === activeMess.id);
   const messSubs = subscriptions.filter(s => s.messId === activeMess.id);
 
-  // Delivery Slot Filter for Mess Owner
+  // Delivery Slot Filter & Route Map Modal for Mess Owner
   const [slotFilter, setSlotFilter] = useState('all');
+  const [routeMapOpen, setRouteMapOpen] = useState(false);
   const filteredMessOrders = messOrders.filter((o) => {
     if (slotFilter === 'all') return true;
     return o.deliverySlot === slotFilter;
@@ -349,28 +353,39 @@ export default function MessOwnerDashboard({
       {/* TAB 1: LIVE ORDERS */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
-          {/* Delivery Slot Filter Bar */}
-          <div className="flex flex-wrap items-center gap-2 bg-white p-3 rounded-xl border border-slate-200 text-xs">
-            <span className="font-bold text-slate-500">🕒 डिलिव्हरी स्लॉट:</span>
-            {[
-              { id: 'all', label: `सर्व (${messOrders.length})` },
-              { id: 'सकाळी ११:०० वाजता', label: '🌅 ११:०० AM' },
-              { id: 'दुपारी २:०० वाजता', label: '☀️ २:०० PM' },
-              { id: 'संध्याकाळी ८:०० वाजता', label: '🌙 ८:०० PM' }
-            ].map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSlotFilter(s.id)}
-                className={`px-3 py-1.5 rounded-lg font-bold transition ${
-                  slotFilter === s.id
-                    ? 'bg-orange-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
+          {/* Delivery Slot Filter Bar + Delivery Route Map Button */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-xl border border-slate-200 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-500">🕒 डिलिव्हरी स्लॉट:</span>
+              {[
+                { id: 'all', label: `सर्व (${messOrders.length})` },
+                { id: 'सकाळी ११:०० वाजता', label: '🌅 ११:०० AM' },
+                { id: 'दुपारी २:०० वाजता', label: '☀️ २:०० PM' },
+                { id: 'संध्याकाळी ८:०० वाजता', label: '🌙 ८:०० PM' }
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSlotFilter(s.id)}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition ${
+                    slotFilter === s.id
+                      ? 'bg-orange-600 text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setRouteMapOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold flex items-center gap-1.5 shadow-sm transition"
+            >
+              <MapIcon className="w-4 h-4" />
+              <span>🗺️ Delivery Route Map (Start Delivery)</span>
+            </button>
           </div>
 
           {filteredMessOrders.length === 0 ? (
@@ -450,28 +465,42 @@ export default function MessOwnerDashboard({
                     </div>
                   </div>
 
+                  {/* 3D Animated Order Status */}
+                  <OrderStatus3D status={order.status} mode={order.mode} />
+
                   {/* Actions for Mess Owner */}
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-1.5 pt-1">
                     <button
                       onClick={() => onUpdateOrderStatus(order.id, 'Preparing')}
-                      className={`flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                      className={`flex-1 py-1.5 text-[11px] font-semibold rounded-lg border transition ${
                         order.status === 'Preparing' 
                           ? 'bg-amber-500 text-white border-amber-500' 
                           : 'border-slate-300 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      तयार होत आहे (Preparing)
+                      Preparing
                     </button>
 
                     <button
                       onClick={() => onUpdateOrderStatus(order.id, 'Ready')}
-                      className={`flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                      className={`flex-1 py-1.5 text-[11px] font-semibold rounded-lg border transition ${
                         order.status === 'Ready' 
+                          ? 'bg-orange-600 text-white border-orange-600' 
+                          : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Ready / Out
+                    </button>
+
+                    <button
+                      onClick={() => onUpdateOrderStatus(order.id, 'Delivered')}
+                      className={`flex-1 py-1.5 text-[11px] font-semibold rounded-lg border transition ${
+                        order.status === 'Delivered' 
                           ? 'bg-emerald-600 text-white border-emerald-600' 
                           : 'border-slate-300 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      तयार आहे (Ready / Dispatch)
+                      Delivered ✅
                     </button>
                   </div>
                 </div>
@@ -734,6 +763,15 @@ export default function MessOwnerDashboard({
           </div>
         </div>
       )}
+
+      {/* Delivery Route Map Modal (Start Delivery + Nearest + Same Building Grouping) */}
+      <DeliveryRouteMapModal
+        isOpen={routeMapOpen}
+        onClose={() => setRouteMapOpen(false)}
+        orders={filteredMessOrders}
+        onMarkDelivered={onUpdateOrderStatus}
+        onStartMaskedCall={onStartMaskedCall}
+      />
     </div>
   );
 }

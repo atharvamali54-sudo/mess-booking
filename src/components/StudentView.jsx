@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { initiateRazorpayPayment } from '../services/paymentService';
+import MapLocationPicker from './MapLocationPicker';
 
 export default function StudentView({
   messes,
@@ -42,6 +43,7 @@ export default function StudentView({
 }) {
   const [selectedMess, setSelectedMess] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [priceMax, setPriceMax] = useState(null); // null, 50, 80, 120
   const [searchQuery, setSearchQuery] = useState('');
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [orderMess, setOrderMess] = useState(null);
@@ -60,8 +62,10 @@ export default function StudentView({
   const [studentDetails, setStudentDetails] = useState({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
+    buildingName: 'ओंकार हॉस्टेल',
     address: 'रूम नं. १०४, ओंकार हॉस्टेल, कॉलेज रोड'
   });
+  const [coords, setCoords] = useState({ lat: 18.5204, lng: 73.8567 });
   const [activeTab, setActiveTab] = useState('browse'); // 'browse', 'pass'
 
   // Filtered messes / shops (with Search & Favourites)
@@ -156,6 +160,8 @@ export default function StudentView({
       status: 'Pending',
       tokenNumber: `TK-${Math.floor(10 + Math.random() * 89)}`,
       deliverySlot: orderMode === 'delivery' ? deliverySlot : 'Self-Pickup',
+      buildingName: orderMode === 'delivery' ? studentDetails.buildingName : '',
+      coords: orderMode === 'delivery' ? coords : null,
       address: orderMode === 'delivery' ? studentDetails.address : 'मेस/शॉपवर स्वतः येऊन घेणार (Self-Pickup)',
       orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       paymentStatus: paymentStatusText,
@@ -358,7 +364,10 @@ export default function StudentView({
                 🎂 केक (Cake & Bakery)
               </button>
               <button 
-                onClick={() => setFilter('under80')}
+                onClick={() => {
+                  setFilter('under80');
+                  setPriceMax(80);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
                   filter === 'under80' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
@@ -366,10 +375,125 @@ export default function StudentView({
                 💰 ₹80 बजेट
               </button>
             </div>
-            <div className="text-xs text-slate-500 font-medium">
-              {filteredMesses.length} दुकाने / मेस उपलब्ध
+
+            {/* Dedicated Price Range Selector */}
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="font-bold text-slate-500">किंमत (Price):</span>
+              {[
+                { val: null, label: 'सर्व' },
+                { val: 50, label: 'Under ₹50' },
+                { val: 80, label: 'Under ₹80' },
+                { val: 120, label: 'Under ₹120' }
+              ].map((p) => (
+                <button
+                  key={String(p.val)}
+                  type="button"
+                  onClick={() => setPriceMax(p.val)}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                    priceMax === p.val
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
             </div>
           </div>
+
+          {/* Direct Items Under Selected Price Range (e.g. Under ₹80) */}
+          {priceMax !== null && (() => {
+            const itemsUnderPrice = [];
+            messes.forEach((shop) => {
+              if (shop.categoryType === 'mess' && shop.dailyMealPrice <= priceMax) {
+                itemsUnderPrice.push({
+                  key: `${shop.id}-thali`,
+                  shop,
+                  dish: {
+                    id: `${shop.id}-thali`,
+                    name: `${shop.name} - दुपारची थाळी`,
+                    price: shop.dailyMealPrice,
+                    image: '🍱'
+                  },
+                  isThali: true
+                });
+              }
+              if (shop.menuItems && shop.menuItems.length > 0) {
+                shop.menuItems.forEach((d) => {
+                  if (d.price <= priceMax) {
+                    itemsUnderPrice.push({
+                      key: `${shop.id}-${d.id}`,
+                      shop,
+                      dish: d,
+                      isThali: false
+                    });
+                  }
+                });
+              }
+            });
+            itemsUnderPrice.sort((a, b) => a.dish.price - b.dish.price);
+
+            return (
+              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-black text-emerald-900">
+                      🎯 ₹{priceMax} च्या आत मिळणारे सर्व पदार्थ व थाळ्या ({itemsUnderPrice.length})
+                    </h3>
+                    <p className="text-[11px] text-emerald-700">
+                      या रेंजमध्ये काय मिळू शकते ते थेट पहा आणि लगेच ऑर्डर करा!
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPriceMax(null)}
+                    className="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200"
+                  >
+                    रद्द करा
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                  {itemsUnderPrice.map(({ key, shop, dish, isThali }) => (
+                    <div
+                      key={key}
+                      className="bg-white p-3 rounded-xl border border-emerald-200 flex items-center justify-between gap-2 shadow-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-slate-900 line-clamp-1">
+                          {dish.image || '🍽️'} {dish.name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">{shop.name}</div>
+                        <div className="text-sm font-black text-emerald-700 mt-0.5">₹{dish.price}</div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!isThali && onAddToCart && (
+                          <button
+                            type="button"
+                            onClick={() => onAddToCart(shop, dish)}
+                            className="px-2 py-1.5 rounded-lg bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-800"
+                          >
+                            + Add
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isThali
+                              ? handleOpenMessOrder(shop, 'lunch')
+                              : handleOpenItemOrder(shop, dish, 'delivery')
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-bold shadow-xs"
+                        >
+                          Order
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -787,17 +911,28 @@ export default function StudentView({
                 </div>
               </div>
 
-              {/* Delivery Address */}
+              {/* Delivery Address + Exact Location on Map */}
               {orderMode === 'delivery' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">डिलिव्हरीचा पत्ता (Room / Hostel Address):</label>
-                  <input
-                    type="text"
-                    required
-                    value={studentDetails.address}
-                    onChange={(e) => setStudentDetails({ ...studentDetails, address: e.target.value })}
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    placeholder="उदा. ओंकार हॉस्टेल, रूम नं. १०४"
+                <div className="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">डिलिव्हरीचा पत्ता (Room / Floor):</label>
+                    <input
+                      type="text"
+                      required
+                      value={studentDetails.address}
+                      onChange={(e) => setStudentDetails({ ...studentDetails, address: e.target.value })}
+                      className="w-full text-xs p-2.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      placeholder="उदा. रूम नं. १०४, ओंकार हॉस्टेल"
+                    />
+                  </div>
+
+                  <MapLocationPicker
+                    coords={coords}
+                    onChangeCoords={setCoords}
+                    buildingName={studentDetails.buildingName}
+                    onChangeBuildingName={(val) =>
+                      setStudentDetails({ ...studentDetails, buildingName: val })
+                    }
                   />
                 </div>
               )}

@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Star
 } from 'lucide-react';
+import OrderStatus3D from './OrderStatus3D';
 
 export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, onAddReview }) {
   const [reviewingOrderId, setReviewingOrderId] = useState(null);
@@ -123,26 +124,8 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
                     </div>
                   </div>
 
-                  {/* Status Steps Tracker */}
-                  <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <div className="flex items-center gap-1 font-semibold text-emerald-600">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> ऑर्डर स्वीकारली
-                      </div>
-                      <span className="text-slate-300">➔</span>
-                      <div className={`flex items-center gap-1 font-semibold ${
-                        isPreparing || isReady ? 'text-amber-600' : 'text-slate-400'
-                      }`}>
-                        <Clock className="w-3.5 h-3.5" /> किचनमध्ये तयार होत आहे
-                      </div>
-                      <span className="text-slate-300">➔</span>
-                      <div className={`flex items-center gap-1 font-semibold ${
-                        isReady ? 'text-emerald-600' : 'text-slate-400'
-                      }`}>
-                        <CheckCircle2 className="w-3.5 h-3.5" /> {isPickup ? 'मेसवर तयार' : 'डिलिव्हरीसाठी तयार'}
-                      </div>
-                    </div>
-                  </div>
+                  {/* 3D Animated Order Status */}
+                  <OrderStatus3D status={order.status} mode={order.mode} />
 
                   {isPickup && isReady && (
                     <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-lg text-xs text-emerald-800 font-medium flex items-center gap-2">
