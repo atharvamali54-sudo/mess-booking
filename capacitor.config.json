@@ -1,6 +1,6 @@
 {
   "appId": "in.messbooking.app",
-  "appName": "Mess Booking",
+  "appName": "CampusBite",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

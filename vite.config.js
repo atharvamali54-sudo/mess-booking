@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'मेस बुकिंग - Mess & Snacks Booking Platform',
-        short_name: 'मेस बुकिंग',
+        name: 'CampusBite - Mess & Food Delivery',
+        short_name: 'CampusBite',
         description: 'विद्यार्थी आणि बॅचलर्ससाठी जेवण, मेस पास, स्नॅक्स, बिर्याणी आणि केक बुकिंग अॅप',
         theme_color: '#ea580c',
         background_color: '#ffffff',

@@ -699,12 +699,14 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-3">
           {/* Logo & Brand */}
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/25">
-              <UtensilsCrossed className="w-7 h-7" />
-            </div>
+            <img
+              src="./pwa-192x192.png"
+              alt="CampusBite"
+              className="w-12 h-12 rounded-2xl object-cover shadow-lg shadow-orange-500/25 border border-orange-200"
+            />
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-black text-xl sm:text-2xl text-slate-900 tracking-tight">मेस बुकिंग</span>
+                <span className="font-black text-xl sm:text-2xl text-slate-900 tracking-tight">CampusBite</span>
                 <span className="bg-orange-100 text-orange-700 text-xs font-extrabold px-2.5 py-0.5 rounded-full">
                   Mess & Food
                 </span>

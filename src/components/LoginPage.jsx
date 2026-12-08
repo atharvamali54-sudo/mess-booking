@@ -214,11 +214,13 @@ export default function LoginPage({ messes, onLogin, onRegisterMess }) {
         <div className="bg-gradient-to-br from-orange-600 via-amber-600 to-red-600 text-white p-8 flex flex-col justify-between">
           <div className="space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shadow-lg">
-                <UtensilsCrossed className="w-6 h-6 text-white" />
-              </div>
+              <img
+                src="./pwa-192x192.png"
+                alt="CampusBite"
+                className="w-12 h-12 rounded-2xl object-cover shadow-lg border border-white/30"
+              />
               <div>
-                <h1 className="text-2xl font-black tracking-tight">मेस बुकिंग</h1>
+                <h1 className="text-2xl font-black tracking-tight">CampusBite</h1>
                 <p className="text-xs text-orange-100 font-medium">Mess, Snacks, Biryani & Cakes</p>
               </div>
             </div>
