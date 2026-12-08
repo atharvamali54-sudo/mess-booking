@@ -93,15 +93,15 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
                     <div className="text-right">
                       <div className="text-base font-black text-slate-900">₹{order.totalAmount}</div>
                       <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full mt-1 ${
-                        isReady 
+                        isDelivered || isReady 
                           ? 'bg-emerald-100 text-emerald-700 border border-emerald-300' 
                           : isPreparing 
                           ? 'bg-amber-100 text-amber-700 border border-amber-300' 
                           : 'bg-orange-100 text-orange-700 border border-orange-200'
                       }`}>
-                        {isReady && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                        {(isDelivered || isReady) && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
                         {isPreparing && <Clock className="w-3 h-3 text-amber-600 animate-spin" />}
-                        {order.status === 'Ready' ? 'तयार आहे (Ready)' : order.status === 'Preparing' ? 'बनत आहे (Cooking)' : 'नोंदवली (Pending)'}
+                        {isDelivered ? 'पूर्ण झाली (Delivered)' : isReady ? 'तयार आहे (Ready)' : isPreparing ? 'बनत आहे (Cooking)' : 'नोंदवली (Pending)'}
                       </span>
                     </div>
                   </div>
@@ -126,6 +126,33 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
 
                   {/* 3D Animated Order Status */}
                   <OrderStatus3D status={order.status} mode={order.mode} />
+
+                  {/* Customer 4-Digit Delivery OTP Card */}
+                  {!isDelivered && (
+                    <div className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${
+                      order.otpRequested
+                        ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-200 animate-pulse'
+                        : 'bg-indigo-50 border-indigo-200'
+                    }`}>
+                      <div className="text-xs">
+                        <div className={`font-black ${order.otpRequested ? 'text-emerald-900' : 'text-indigo-900'}`}>
+                          🔐 {order.otpRequested ? 'डिलिव्हरी बॉय दारात आहे! हा OTP सांगा:' : 'तुमचा डिलिव्हरी OTP (Delivery PIN):'}
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          ऑर्डर घेताना हा ४-अंकी कोड डिलिव्हरी बॉयला सांगा.
+                        </div>
+                      </div>
+                      <div className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-mono font-black text-base tracking-widest text-slate-900 shadow-xs shrink-0">
+                        {order.deliveryOtp || String(order.id).slice(-4)}
+                      </div>
+                    </div>
+                  )}
+
+                  {isDelivered && (
+                    <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 text-xs text-emerald-800 font-bold text-center">
+                      🎉 Congratulations! Enjoy Your Meal! 🍽️
+                    </div>
+                  )}
 
                   {isPickup && isReady && (
                     <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-lg text-xs text-emerald-800 font-medium flex items-center gap-2">

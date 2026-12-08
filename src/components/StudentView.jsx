@@ -159,6 +159,7 @@ export default function StudentView({
       totalAmount: totalAmount,
       status: 'Pending',
       tokenNumber: `TK-${Math.floor(10 + Math.random() * 89)}`,
+      deliveryOtp: String(Math.floor(1000 + Math.random() * 9000)),
       deliverySlot: orderMode === 'delivery' ? deliverySlot : 'Self-Pickup',
       buildingName: orderMode === 'delivery' ? studentDetails.buildingName : '',
       coords: orderMode === 'delivery' ? coords : null,

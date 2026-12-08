@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Peer from 'peerjs';
+import confetti from 'canvas-confetti';
 import { 
   UtensilsCrossed, 
   GraduationCap, 
@@ -44,6 +45,10 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [cartModalOpen, setCartModalOpen] = useState(false);
   const [ordersModalOpen, setOrdersModalOpen] = useState(false);
+  const [celebratedOrderIds, setCelebratedOrderIds] = useState(() =>
+    loadLocalState('mess_booking_celebrated_orders_v1', [])
+  );
+  const [mealCelebrationOrder, setMealCelebrationOrder] = useState(null);
   
   // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -268,10 +273,26 @@ export default function App() {
 
   // Update order status (Owner action)
   const handleUpdateOrderStatus = (orderId, newStatus) => {
-    const updated = orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o);
+    const updated = orders.map(o =>
+      o.id === orderId ? { ...o, status: newStatus, otpRequested: newStatus === 'Delivered' ? false : o.otpRequested } : o
+    );
     setOrders(updated);
     saveLocalState(STORAGE_KEYS.ORDERS, updated, 'ORDERS_UPDATED');
     updateOrderStatusInCloud(orderId, newStatus);
+  };
+
+  // Trigger / send 4-digit Delivery OTP to Customer when Delivery Man clicks "Delivered"
+  const handleRequestDeliveryOtp = (orderId) => {
+    let generatedOtp = '';
+    const updated = orders.map((o) => {
+      if (o.id !== orderId) return o;
+      const otp = o.deliveryOtp || String(Math.floor(1000 + Math.random() * 9000));
+      generatedOtp = otp;
+      return { ...o, deliveryOtp: otp, otpRequested: true };
+    });
+    setOrders(updated);
+    saveLocalState(STORAGE_KEYS.ORDERS, updated, 'ORDERS_UPDATED');
+    return generatedOtp;
   };
 
   // Update mess menu / prices (Owner action)
@@ -413,6 +434,34 @@ export default function App() {
     return cleanUserPhone && orderPhone === cleanUserPhone;
   });
 
+  // Trigger "Congratulations! Enjoy Your Meal!" popup when a student's order becomes Delivered
+  useEffect(() => {
+    if (role !== 'student' || !currentUser) return;
+    const newlyDelivered = studentOrders.find(
+      (o) => o.status === 'Delivered' && !celebratedOrderIds.includes(o.id)
+    );
+    if (newlyDelivered) {
+      setMealCelebrationOrder(newlyDelivered);
+      const nextCelebrated = [...celebratedOrderIds, newlyDelivered.id];
+      setCelebratedOrderIds(nextCelebrated);
+      saveLocalState('mess_booking_celebrated_orders_v1', nextCelebrated);
+      try {
+        confetti({
+          particleCount: 110,
+          spread: 85,
+          origin: { y: 0.55 }
+        });
+      } catch {
+        // ignore
+      }
+    }
+  }, [orders, role, currentUser, celebratedOrderIds]);
+
+  const activeOtpOrder =
+    role === 'student'
+      ? studentOrders.find((o) => o.otpRequested && o.status !== 'Delivered')
+      : null;
+
   if (!currentUser) {
     return (
       <LoginPage
@@ -543,6 +592,32 @@ export default function App() {
         </div>
       </header>
 
+      {/* Live Delivery OTP Banner for Customer */}
+      {activeOtpOrder && (
+        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-3 shadow-lg border-b border-emerald-500">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 font-bold">
+              <span className="text-lg">🔐</span>
+              <span>
+                तुमची ऑर्डर <strong>{activeOtpOrder.tokenNumber}</strong> दारात पोहोचली आहे! डिलिव्हरी बॉयला हा OTP सांगा:
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="px-4 py-1 rounded-xl bg-white text-emerald-800 font-mono font-black text-lg tracking-widest shadow">
+                {activeOtpOrder.deliveryOtp}
+              </span>
+              <button
+                type="button"
+                onClick={() => setOrdersModalOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-900/40 hover:bg-emerald-900/60 text-white text-xs font-bold"
+              >
+                ऑर्डर पहा
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
         {role === 'student' ? (
@@ -572,6 +647,7 @@ export default function App() {
             messes={messes}
             orders={orders}
             onUpdateOrderStatus={handleUpdateOrderStatus}
+            onRequestDeliveryOtp={handleRequestDeliveryOtp}
             onUpdateMenu={handleUpdateMenu}
             subscriptions={subscriptions}
             defaultMessId={currentUser?.messId}
@@ -617,6 +693,38 @@ export default function App() {
         onEndCall={cleanupCall}
         onToggleMute={handleToggleMute}
       />
+
+      {/* Customer "Congratulations! Enjoy Your Meal!" Popup */}
+      {mealCelebrationOrder && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border-2 border-emerald-400 relative animate-in fade-in zoom-in duration-200 space-y-4">
+            <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-tr from-emerald-500 to-amber-400 flex items-center justify-center text-4xl shadow-lg">
+              🍽️
+            </div>
+            <div>
+              <span className="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black mb-2">
+                ✅ डिलिव्हरी पूर्ण झाली ({mealCelebrationOrder.tokenNumber})
+              </span>
+              <h2 className="text-2xl font-black text-slate-900">
+                🎉 Congratulations!
+              </h2>
+              <p className="text-lg font-extrabold text-orange-600 mt-1">
+                Enjoy Your Meal! 😋
+              </p>
+              <p className="text-xs text-slate-500 mt-2">
+                {mealCelebrationOrder.messName} कडून तुमचे <strong>{mealCelebrationOrder.mealType}</strong> सुरक्षितपणे डिलिव्हर झाले आहे. जेवणाचा आस्वाद घ्या!
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMealCelebrationOrder(null)}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-sm shadow-lg transition"
+            >
+              धन्यवाद! (Awesome 🙏)
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-6 mt-12 text-center text-xs text-slate-500">

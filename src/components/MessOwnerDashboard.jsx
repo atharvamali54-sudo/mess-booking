@@ -68,6 +68,7 @@ export default function MessOwnerDashboard({
   messes, 
   orders, 
   onUpdateOrderStatus, 
+  onRequestDeliveryOtp,
   onUpdateMenu, 
   subscriptions,
   defaultMessId,
@@ -93,6 +94,11 @@ export default function MessOwnerDashboard({
   const [maskServerUrl, setMaskServerUrl] = useState('http://localhost:3000');
   const [callStatus, setCallStatus] = useState('idle'); // 'idle', 'connecting', 'connected', 'demo'
   const [proxyResult, setProxyResult] = useState(null);
+
+  // OTP Verification state for direct order-card Delivered button
+  const [otpModalOrder, setOtpModalOrder] = useState(null);
+  const [otpInput, setOtpInput] = useState('');
+  const [otpError, setOtpError] = useState('');
 
   const handleOpenMaskedCall = (order) => {
     setCallModalOrder(order);
@@ -493,7 +499,16 @@ export default function MessOwnerDashboard({
                     </button>
 
                     <button
-                      onClick={() => onUpdateOrderStatus(order.id, 'Delivered')}
+                      onClick={() => {
+                        if (order.status === 'Delivered') return;
+                        const generatedOtp = onRequestDeliveryOtp ? onRequestDeliveryOtp(order.id) : null;
+                        setOtpModalOrder({
+                          ...order,
+                          deliveryOtp: order.deliveryOtp || generatedOtp || String(order.id).slice(-4)
+                        });
+                        setOtpInput('');
+                        setOtpError('');
+                      }}
                       className={`flex-1 py-1.5 text-[11px] font-semibold rounded-lg border transition ${
                         order.status === 'Delivered' 
                           ? 'bg-emerald-600 text-white border-emerald-600' 
@@ -764,12 +779,71 @@ export default function MessOwnerDashboard({
         </div>
       )}
 
+      {/* OTP Verification Modal for Direct Order Card Delivery */}
+      {otpModalOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const expected = String(otpModalOrder.deliveryOtp || String(otpModalOrder.id).slice(-4)).trim();
+              if (otpInput.trim() !== expected) {
+                setOtpError('❌ चुकीचा OTP! कृपया कस्टमरकडचा बरोबर ४-अंकी OTP टाका.');
+                return;
+              }
+              onUpdateOrderStatus(otpModalOrder.id, 'Delivered');
+              setOtpModalOrder(null);
+              setOtpInput('');
+              setOtpError('');
+            }}
+            className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3"
+          >
+            <h3 className="text-base font-black text-slate-900">
+              🔐 डिलिव्हरी OTP व्हेरिफाय करा ({otpModalOrder.tokenNumber})
+            </h3>
+            <p className="text-xs text-slate-600">
+              कस्टमर <strong>{otpModalOrder.studentName}</strong> यांच्याकडे ४-अंकी OTP गेला आहे. तोच OTP खाली टाका:
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              required
+              autoFocus
+              placeholder="४-अंकी OTP"
+              value={otpInput}
+              onChange={(e) => {
+                setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                setOtpError('');
+              }}
+              className="w-full px-4 py-2.5 rounded-xl border-2 border-indigo-300 text-center font-mono font-black text-lg tracking-widest focus:outline-none focus:border-indigo-600"
+            />
+            {otpError && <div className="text-xs font-bold text-rose-600">{otpError}</div>}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="submit"
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md"
+              >
+                Verify & Delivered ✅
+              </button>
+              <button
+                type="button"
+                onClick={() => setOtpModalOrder(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+              >
+                रद्द करा
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Delivery Route Map Modal (Start Delivery + Nearest + Same Building Grouping) */}
       <DeliveryRouteMapModal
         isOpen={routeMapOpen}
         onClose={() => setRouteMapOpen(false)}
         orders={filteredMessOrders}
         onMarkDelivered={onUpdateOrderStatus}
+        onRequestDeliveryOtp={onRequestDeliveryOtp}
         onStartMaskedCall={onStartMaskedCall}
       />
     </div>

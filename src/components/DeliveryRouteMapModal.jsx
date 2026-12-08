@@ -9,7 +9,9 @@ import {
   Play,
   ExternalLink,
   Truck,
-  PhoneCall
+  PhoneCall,
+  KeyRound,
+  ArrowRight
 } from 'lucide-react';
 
 const DEFAULT_ORIGIN = { lat: 18.5190, lng: 73.8550 };
@@ -58,6 +60,7 @@ export default function DeliveryRouteMapModal({
   onClose,
   orders,
   onMarkDelivered,
+  onRequestDeliveryOtp,
   onStartMaskedCall
 }) {
   const mapContainerRef = useRef(null);
@@ -66,6 +69,10 @@ export default function DeliveryRouteMapModal({
 
   const [driverPos, setDriverPos] = useState(DEFAULT_ORIGIN);
   const [routeStarted, setRouteStarted] = useState(false);
+  const [verifyingOrder, setVerifyingOrder] = useState(null);
+  const [otpInput, setOtpInput] = useState('');
+  const [otpError, setOtpError] = useState('');
+  const [completedOrderInfo, setCompletedOrderInfo] = useState(null);
 
   // Only active delivery orders (not Pickup, not already Delivered)
   const activeDeliveries = orders.filter(
@@ -190,12 +197,35 @@ export default function DeliveryRouteMapModal({
     }
   };
 
-  const handleCompleteAndNext = (order) => {
-    // Move driver position to this completed building so next nearest is computed from here!
-    if (order.coords) {
-      setDriverPos(order.coords);
+  const handleInitiateDelivery = (order) => {
+    const generatedOtp = onRequestDeliveryOtp ? onRequestDeliveryOtp(order.id) : null;
+    setVerifyingOrder({
+      ...order,
+      deliveryOtp: order.deliveryOtp || generatedOtp || String(order.id).slice(-4)
+    });
+    setOtpInput('');
+    setOtpError('');
+    setCompletedOrderInfo(null);
+  };
+
+  const handleVerifyOtp = (e) => {
+    e.preventDefault();
+    if (!verifyingOrder) return;
+    const expectedOtp = String(verifyingOrder.deliveryOtp || String(verifyingOrder.id).slice(-4)).trim();
+    if (otpInput.trim() !== expectedOtp) {
+      setOtpError('❌ चुकीचा OTP! कृपया कस्टमरकडचा बरोबर ४-अंकी OTP टाका.');
+      return;
     }
-    onMarkDelivered(order.id, 'Delivered');
+
+    // Move driver position to this completed building so next nearest is computed from here!
+    if (verifyingOrder.coords) {
+      setDriverPos(verifyingOrder.coords);
+    }
+    onMarkDelivered(verifyingOrder.id, 'Delivered');
+    setCompletedOrderInfo(verifyingOrder);
+    setVerifyingOrder(null);
+    setOtpInput('');
+    setOtpError('');
   };
 
   return (
@@ -232,7 +262,83 @@ export default function DeliveryRouteMapModal({
             <div ref={mapContainerRef} className="w-full h-64 sm:h-72 z-0" />
           </div>
 
-          {sortedDeliveries.length === 0 ? (
+          {completedOrderInfo ? (
+            <div className="bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-6 text-center space-y-4 shadow-sm">
+              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-emerald-900">
+                  ✅ Order Completed! (OTP Verified)
+                </h3>
+                <p className="text-xs text-emerald-800 mt-1">
+                  <strong>{completedOrderInfo.tokenNumber}</strong> • {completedOrderInfo.studentName} यांची ऑर्डर पूर्ण झाली आहे. कस्टमरला "Enjoy Your Meal!" पॉपअप पाठवला आहे.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompletedOrderInfo(null)}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-sm shadow-lg inline-flex items-center justify-center gap-2 transition"
+              >
+                <span>
+                  {sortedDeliveries.length > 0
+                    ? `Go for Next Order (NEXT • ${sortedDeliveries.length} बाकी)`
+                    : 'सर्व ऑर्डर्स पूर्ण झाल्या! (Finish)'}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : verifyingOrder ? (
+            <form
+              onSubmit={handleVerifyOtp}
+              className="bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-5 space-y-3 shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-indigo-950 font-black text-sm">
+                  <KeyRound className="w-5 h-5 text-indigo-600" />
+                  <span>कस्टमरचा डिलिव्हरी OTP टाका ({verifyingOrder.tokenNumber})</span>
+                </div>
+                <span className="text-xs font-bold text-indigo-700">{verifyingOrder.studentName}</span>
+              </div>
+              <p className="text-xs text-slate-600">
+                कस्टमरच्या स्क्रीनवर ४-अंकी OTP गेला आहे. तोच OTP खाली टाकून ऑर्डर पूर्ण करा:
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  required
+                  autoFocus
+                  placeholder="४-अंकी OTP (उदा. 4821)"
+                  value={otpInput}
+                  onChange={(e) => {
+                    setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setOtpError('');
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-xl border-2 border-indigo-300 bg-white text-center font-mono font-black text-lg tracking-widest focus:outline-none focus:border-indigo-600"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-md flex items-center justify-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Verify & Complete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerifyingOrder(null);
+                    setOtpError('');
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-xs"
+                >
+                  रद्द करा
+                </button>
+              </div>
+              {otpError && <div className="text-xs font-bold text-rose-600">{otpError}</div>}
+            </form>
+          ) : sortedDeliveries.length === 0 ? (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-6 text-center text-emerald-800 font-bold text-sm">
               🎉 सर्व डिलिव्हरी ऑर्डर्स पूर्ण झाल्या आहेत! सध्या एकही पेंडिंग डिलिव्हरी नाही.
             </div>
@@ -307,11 +413,11 @@ export default function DeliveryRouteMapModal({
                         )}
                         <button
                           type="button"
-                          onClick={() => handleCompleteAndNext(currentTarget)}
+                          onClick={() => handleInitiateDelivery(currentTarget)}
                           className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition"
                         >
                           <CheckCircle2 className="w-4 h-4" />
-                          Delivered (पुढची पहा)
+                          Delivered (OTP घ्या)
                         </button>
                       </div>
                     </div>
@@ -343,10 +449,10 @@ export default function DeliveryRouteMapModal({
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleCompleteAndNext(sameOrd)}
+                            onClick={() => handleInitiateDelivery(sameOrd)}
                             className="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center justify-center gap-1 shrink-0"
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> ही पण Delivered करा
+                            <CheckCircle2 className="w-3.5 h-3.5" /> ही पण Delivered करा (OTP)
                           </button>
                         </div>
                       ))}
