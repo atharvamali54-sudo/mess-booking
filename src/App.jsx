@@ -853,29 +853,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 py-6 mt-12 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <span className="font-bold text-slate-800">मेस बुकिंग प्लॅटफॉर्म (PWA App)</span> • घरगुती जेवण आणि स्नॅक्स बुकिंग
-          </div>
-          <div className="flex items-center gap-4 text-slate-600">
-            <span>Self-Pickup: ₹80</span>
-            <span>•</span>
-            <span>Order/Delivery: ₹85 (+₹5)</span>
-            <span>•</span>
-            <a 
-              href="https://github.com/atharvamali54-sudo/mess-booking" 
-              target="_blank" 
-              rel="noreferrer"
-              className="flex items-center gap-1 text-slate-900 hover:text-orange-600 font-medium"
-            >
-              <Code className="w-4 h-4" /> GitHub Repo
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

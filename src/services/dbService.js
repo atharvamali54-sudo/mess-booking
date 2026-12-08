@@ -326,13 +326,23 @@ export const updateAuthCredentialsInDb = async ({ oldKey, role, phone, pin, name
   return { key: newKey, account: updatedObj };
 };
 
-// Session-only login persistence (does NOT use localStorage)
+// Persistent login session (survives closing & reopening app/PWA until user logs out)
 const SESSION_USER_KEY = 'mess_booking_session_user_v1';
 
 export const loadSessionUser = () => {
   try {
-    const raw = sessionStorage.getItem(SESSION_USER_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const raw =
+      localStorage.getItem(SESSION_USER_KEY) ||
+      sessionStorage.getItem(SESSION_USER_KEY);
+    if (raw) return JSON.parse(raw);
+
+    const cookieMatch = document.cookie
+      .split('; ')
+      .find((row) => row.startsWith(`${SESSION_USER_KEY}=`));
+    if (cookieMatch) {
+      return JSON.parse(decodeURIComponent(cookieMatch.split('=')[1]));
+    }
+    return null;
   } catch {
     return null;
   }
@@ -341,9 +351,14 @@ export const loadSessionUser = () => {
 export const saveSessionUser = (userObj) => {
   try {
     if (userObj) {
-      sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(userObj));
+      const serialized = JSON.stringify(userObj);
+      localStorage.setItem(SESSION_USER_KEY, serialized);
+      sessionStorage.setItem(SESSION_USER_KEY, serialized);
+      document.cookie = `${SESSION_USER_KEY}=${encodeURIComponent(serialized)}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
     } else {
+      localStorage.removeItem(SESSION_USER_KEY);
       sessionStorage.removeItem(SESSION_USER_KEY);
+      document.cookie = `${SESSION_USER_KEY}=; path=/; max-age=0; SameSite=Lax`;
     }
   } catch {
     // ignore
