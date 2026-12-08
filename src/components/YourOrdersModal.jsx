@@ -68,7 +68,7 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
                   {/* Top Bar of Card */}
                   <div className="flex items-start justify-between pt-1">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded-md">
                           {order.tokenNumber}
                         </span>
@@ -77,6 +77,11 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
                         }`}>
                           {isPickup ? '🏪 Self-Pickup' : '🚚 Room Delivery'}
                         </span>
+                        {!isPickup && order.deliverySlot && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
+                            🕒 {order.deliverySlot}
+                          </span>
+                        )}
                       </div>
                       <h3 className="text-sm font-bold text-slate-800 mt-1">{order.messName}</h3>
                       <p className="text-[11px] text-slate-500 flex items-center gap-1">

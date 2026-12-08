@@ -51,6 +51,7 @@ export default function StudentView({
   const [selectedItemName, setSelectedItemName] = useState('Full Lunch Thali');
   const [selectedItemPrice, setSelectedItemPrice] = useState(80);
   const [mealPreference, setMealPreference] = useState('३ चपाती + भात');
+  const [deliverySlot, setDeliverySlot] = useState('दुपारी २:०० वाजता');
   const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' or 'cash'
   const [isPaying, setIsPaying] = useState(false);
   const [paymentError, setPaymentError] = useState('');
@@ -152,6 +153,7 @@ export default function StudentView({
       totalAmount: totalAmount,
       status: 'Pending',
       tokenNumber: `TK-${Math.floor(10 + Math.random() * 89)}`,
+      deliverySlot: orderMode === 'delivery' ? deliverySlot : 'Self-Pickup',
       address: orderMode === 'delivery' ? studentDetails.address : 'मेस/शॉपवर स्वतः येऊन घेणार (Self-Pickup)',
       orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       paymentStatus: paymentStatusText,
@@ -730,6 +732,36 @@ export default function StudentView({
                   </div>
                 </div>
               </div>
+
+              {/* Fixed Delivery Time Slots (11 AM, 2 PM, 8 PM) */}
+              {orderMode === 'delivery' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    🕒 फिक्स डिलिव्हरी वेळ निवडा (Delivery Slot):
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'सकाळी ११:०० वाजता', label: '🌅 सकाळी ११:००', sub: '11:00 AM' },
+                      { id: 'दुपारी २:०० वाजता', label: '☀️ दुपारी २:००', sub: '02:00 PM' },
+                      { id: 'संध्याकाळी ८:०० वाजता', label: '🌙 संध्याकाळी ८:००', sub: '08:00 PM' }
+                    ].map((slot) => (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => setDeliverySlot(slot.id)}
+                        className={`p-2 rounded-xl border-2 text-center transition ${
+                          deliverySlot === slot.id
+                            ? 'border-orange-600 bg-orange-50 text-orange-800'
+                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="text-[11px] font-bold">{slot.label}</div>
+                        <div className="text-[10px] text-slate-500">{slot.sub}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Quantity Selector */}
               <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">

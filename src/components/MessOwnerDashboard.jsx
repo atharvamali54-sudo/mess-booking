@@ -144,6 +144,13 @@ export default function MessOwnerDashboard({
   const messOrders = orders.filter(o => o.messId === activeMess.id);
   const messSubs = subscriptions.filter(s => s.messId === activeMess.id);
 
+  // Delivery Slot Filter for Mess Owner
+  const [slotFilter, setSlotFilter] = useState('all');
+  const filteredMessOrders = messOrders.filter((o) => {
+    if (slotFilter === 'all') return true;
+    return o.deliverySlot === slotFilter;
+  });
+
   // New Order Sound Alert & Banner
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [newOrderBanner, setNewOrderBanner] = useState(false);
@@ -342,13 +349,37 @@ export default function MessOwnerDashboard({
       {/* TAB 1: LIVE ORDERS */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
-          {messOrders.length === 0 ? (
+          {/* Delivery Slot Filter Bar */}
+          <div className="flex flex-wrap items-center gap-2 bg-white p-3 rounded-xl border border-slate-200 text-xs">
+            <span className="font-bold text-slate-500">🕒 डिलिव्हरी स्लॉट:</span>
+            {[
+              { id: 'all', label: `सर्व (${messOrders.length})` },
+              { id: 'सकाळी ११:०० वाजता', label: '🌅 ११:०० AM' },
+              { id: 'दुपारी २:०० वाजता', label: '☀️ २:०० PM' },
+              { id: 'संध्याकाळी ८:०० वाजता', label: '🌙 ८:०० PM' }
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSlotFilter(s.id)}
+                className={`px-3 py-1.5 rounded-lg font-bold transition ${
+                  slotFilter === s.id
+                    ? 'bg-orange-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredMessOrders.length === 0 ? (
             <div className="bg-white rounded-xl p-8 text-center text-slate-500 border border-slate-200">
-              सध्या एकही नवीन ऑर्डर नाही.
+              या स्लॉटमध्ये सध्या एकही ऑर्डर नाही.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {messOrders.map(order => (
+              {filteredMessOrders.map(order => (
                 <div 
                   key={order.id}
                   className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3 relative overflow-hidden"
@@ -368,6 +399,11 @@ export default function MessOwnerDashboard({
                         }`}>
                           {order.mode === 'pickup' ? '🏪 Self-Pickup' : '🚚 Delivery (+₹5)'}
                         </span>
+                        {order.mode === 'delivery' && order.deliverySlot && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">
+                            🕒 {order.deliverySlot}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-slate-400 mt-0.5">{order.orderTime} • {order.id}</div>
                     </div>
