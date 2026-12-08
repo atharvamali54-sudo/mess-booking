@@ -34,7 +34,8 @@ import {
   subscribeUserPrefs,
   saveUserPrefs,
   loadSessionUser,
-  saveSessionUser
+  saveSessionUser,
+  registerAuthAccountInDb
 } from './services/dbService';
 import { requestNotificationPermission, showAppNotification } from './services/notificationService';
 
@@ -440,13 +441,20 @@ export default function App() {
     saveFirebaseCollection(DB_PATHS.MESSES, updated);
   };
 
-  // Admin: Add or Edit Shop (Photo, Details, Full Menu)
+  // Admin: Add or Edit Shop (Photo, Details, Full Menu, Owner Mobile & Password)
   const handleAdminSaveShop = (savedShop, isEditing) => {
     const updated = isEditing
       ? messes.map((m) => (m.id === savedShop.id ? savedShop : m))
       : [savedShop, ...messes];
     setMesses(updated);
     saveFirebaseCollection(DB_PATHS.MESSES, updated);
+    registerAuthAccountInDb({
+      role: 'owner',
+      phone: savedShop.ownerPhone,
+      pin: savedShop.ownerPin || '1234',
+      name: savedShop.ownerName,
+      messId: savedShop.id
+    });
   };
 
   // Admin: Toggle ₹299 Monthly Listing Fee Paid / Unpaid

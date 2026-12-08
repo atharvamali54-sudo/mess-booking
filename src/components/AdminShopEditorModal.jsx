@@ -41,6 +41,7 @@ export default function AdminShopEditorModal({ isOpen, onClose, initialShop, onS
     sabji2: 'दाल तडका',
     roti: '३ चपाती / भाकरी',
     rice: 'जिरा राईस',
+    ownerPin: '1234',
     listingPaid: true
   });
 
@@ -56,6 +57,7 @@ export default function AdminShopEditorModal({ isOpen, onClose, initialShop, onS
         name: initialShop.name || '',
         ownerName: initialShop.ownerName || '',
         ownerPhone: initialShop.ownerPhone || '',
+        ownerPin: initialShop.ownerPin || '1234',
         categoryType: initialShop.categoryType || 'mess',
         pureVeg: Boolean(initialShop.pureVeg),
         isHomeStyle: Boolean(initialShop.isHomeStyle),
@@ -171,6 +173,7 @@ export default function AdminShopEditorModal({ isOpen, onClose, initialShop, onS
         'Fast Pickup & Delivery'
       ],
       subscribersCount: initialShop?.subscribersCount || 0,
+      ownerPin: form.ownerPin.trim() || '1234',
       listingPaid: form.listingPaid,
       menuItems,
       ...(isMess
@@ -352,7 +355,7 @@ export default function AdminShopEditorModal({ isOpen, onClose, initialShop, onS
               </div>
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">मोबाईल नंबर:</label>
+              <label className="block font-bold text-slate-700 mb-1">मालक मोबाईल नंबर (Login):</label>
               <div className="relative">
                 <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
                 <input
@@ -363,6 +366,20 @@ export default function AdminShopEditorModal({ isOpen, onClose, initialShop, onS
                   className="w-full p-2.5 pl-8 rounded-xl border border-slate-300"
                 />
               </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">
+                🔐 मालक लॉगिन पासवर्ड / पिन (Admin बदलू शकतो):
+              </label>
+              <input
+                type="text"
+                required
+                minLength={4}
+                value={form.ownerPin}
+                onChange={(e) => setForm({ ...form, ownerPin: e.target.value })}
+                placeholder="किमान ४ अंकी पिन / पासवर्ड (उदा. 1234)"
+                className="w-full p-2.5 rounded-xl border border-indigo-300 bg-indigo-50/40 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
             </div>
           </div>
 
