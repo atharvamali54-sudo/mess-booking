@@ -630,26 +630,26 @@ export default function StudentView({
 
       {/* Order Booking Modal */}
       {orderModalOpen && orderMess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 relative my-8 animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative max-h-[90vh] flex flex-col animate-in fade-in zoom-in duration-200">
             <button 
               onClick={() => setOrderModalOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 z-10"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="mb-4">
+            <div className="pb-3 border-b border-slate-100 pr-8 shrink-0">
               <span className="text-xs uppercase font-bold text-orange-600 tracking-wider">
                 {orderMess.categoryType === 'mess' ? 'मेस थाळी बुकिंग' : 'ऑर्डर कन्फर्म करा'}
               </span>
-              <h2 className="text-xl font-bold text-slate-800">{orderMess.name}</h2>
+              <h2 className="text-lg sm:text-xl font-bold text-slate-800 line-clamp-1">{orderMess.name}</h2>
               <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                <MapPin className="w-3 h-3 text-orange-500" /> {orderMess.location}
+                <MapPin className="w-3 h-3 text-orange-500 shrink-0" /> {orderMess.location}
               </p>
             </div>
 
-            <form onSubmit={handleConfirmOrder} className="space-y-4">
+            <form id="single-order-form" onSubmit={handleConfirmOrder} className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
               {/* Selected Item Box */}
               <div className="bg-orange-50/70 border border-orange-200 rounded-xl p-3 flex items-center justify-between">
                 <div>
@@ -851,10 +851,13 @@ export default function StudentView({
                   </span>
                 </div>
               </div>
+            </form>
 
-              {/* Submit Button */}
+            {/* Sticky Submit Button Footer */}
+            <div className="pt-3 border-t border-slate-100 shrink-0">
               <button
                 type="submit"
+                form="single-order-form"
                 disabled={isPaying}
                 className="w-full py-3 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2"
               >
@@ -865,7 +868,7 @@ export default function StudentView({
                   ? `Razorpay ने पेमेंट करा (₹${(selectedItemPrice * orderQuantity) + (orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0)})`
                   : `ऑर्डर कन्फर्म करा (₹${(selectedItemPrice * orderQuantity) + (orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0)})`}
               </button>
-            </form>
+            </div>
           </div>
         </div>
       )}
