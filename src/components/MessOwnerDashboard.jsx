@@ -318,15 +318,14 @@ export default function MessOwnerDashboard({
         </div>
       </div>
 
-      {/* Payout & Settlement Tracker Card */}
+      {/* 2-Day Payout & Settlement Tracker Card (includes ₹5 Delivery Fee for Owner) */}
       {(() => {
         const isMess = activeMess?.categoryType === 'mess';
         const netEarn = messOrders
           .filter((o) => o.status !== 'Cancelled')
           .reduce((s, o) => {
             const comm = !isMess ? Math.round((o.basePrice || 0) * 0.10) : 0;
-            const fee = o.deliveryFee || 0;
-            return s + Math.max(0, (o.totalAmount || 0) - comm - fee);
+            return s + Math.max(0, (o.totalAmount || 0) - comm);
           }, 0);
         const settledList = payouts.filter((p) => p.messId === activeMess.id);
         const settledSum = settledList.reduce((s, p) => s + (Number(p.amount) || 0), 0);
@@ -335,7 +334,7 @@ export default function MessOwnerDashboard({
           <div className="bg-gradient-to-r from-emerald-50 via-white to-amber-50 rounded-2xl border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div>
               <div className="font-black text-slate-900 text-sm">
-                🏦 Payout & Settlement Status (Admin कडून पैसे)
+                🏦 २-दिवसांचे Payout & Settlement (₹5 डिलिव्हरीसह)
               </div>
               <div className="text-slate-600 mt-0.5">
                 निव्वळ कमाई: <strong>₹{netEarn}</strong> • जमा झालेले (Settled): <strong className="text-emerald-700">₹{settledSum}</strong> • येणे बाकी (Pending): <strong className="text-orange-600">₹{pendingPayout}</strong>

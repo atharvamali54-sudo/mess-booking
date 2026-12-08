@@ -44,14 +44,14 @@ export default function AdminDashboard({
 
   const getShopForOrder = (messId) => messes.find((m) => m.id === messId);
 
-  // Calculate per-order commission breakdown
+  // Calculate per-order commission breakdown (₹5 delivery fee goes to Mess Owner in 2-day payout)
   const orderRows = orders.map((order) => {
     const shop = getShopForOrder(order.messId);
     const categoryType = shop?.categoryType || 'mess';
     const isMess = categoryType === 'mess';
     const deliveryEarnings = order.deliveryFee || 0;
     const itemCommission = !isMess ? Math.round((order.basePrice || 0) * 0.10) : 0;
-    const totalAdminFromOrder = deliveryEarnings + itemCommission;
+    const totalAdminFromOrder = itemCommission;
     const ownerNetPayout = (order.totalAmount || 0) - totalAdminFromOrder;
 
     return {
@@ -93,7 +93,6 @@ export default function AdminDashboard({
   );
 
   const grandTotalRevenue =
-    totalDeliveryEarnings +
     totalItemCommission +
     listingCollected +
     referralBonusRevenue;
@@ -131,12 +130,12 @@ export default function AdminDashboard({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>१. Room Delivery Fee (+₹5)</span>
+            <span>१. डिलिव्हरी फी (+₹5 मालकाला)</span>
             <Truck className="w-4 h-4 text-orange-600" />
           </div>
           <div className="text-2xl font-black text-slate-900">₹{totalDeliveryEarnings}</div>
           <div className="text-[11px] text-orange-600 font-semibold">
-            {orderRows.filter((o) => o.deliveryEarnings > 0).length} डिलिव्हरी ऑर्डर्स × ₹5
+            {orderRows.filter((o) => o.deliveryEarnings > 0).length} ऑर्डर्स • २ दिवसांच्या Payout मध्ये मालकाला देय
           </div>
         </div>
 
