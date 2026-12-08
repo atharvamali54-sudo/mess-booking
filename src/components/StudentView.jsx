@@ -362,14 +362,14 @@ export default function StudentView({
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner for Students */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 text-white p-6 sm:p-8 shadow-xl">
+      {/* 3D Hero Banner for Students */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 text-white p-6 sm:p-8 hero-3d-card flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="relative z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-md mb-3">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-md mb-3 border border-white/30">
+            <Sparkles className="w-3.5 h-3.5 text-amber-200" />
             विद्यार्थी आणि बॅचलर्ससाठी खास
           </span>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white mb-2 drop-shadow-sm">
             गरम जेवण, स्नॅक्स, बिर्याणी आणि केक्स एकाच ठिकाणी!
           </h1>
           <p className="text-orange-100 text-sm sm:text-base leading-relaxed mb-4">
@@ -377,24 +377,43 @@ export default function StudentView({
             <span className="font-bold underline ml-1">Self-pickup फ्री, तर रूम डिलिव्हरीसाठी फक्त ₹५ एक्स्ट्रा!</span>
           </p>
 
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-3 pt-1">
             <button
               onClick={() => setActiveTab('browse')}
-              className={`px-4 py-2 rounded-xl font-medium text-sm transition-all ${
-                activeTab === 'browse' ? 'bg-white text-orange-700 shadow-md scale-105' : 'bg-white/20 text-white hover:bg-white/30'
+              className={`px-5 py-2.5 rounded-2xl font-extrabold text-sm pill-3d transition-all ${
+                activeTab === 'browse' ? 'bg-white text-orange-700 scale-105' : 'bg-white/20 text-white hover:bg-white/30'
               }`}
             >
               🍱 सर्व ऑप्शन्स पहा (Explore All)
             </button>
             <button
               onClick={() => setActiveTab('pass')}
-              className={`px-4 py-2 rounded-xl font-medium text-sm transition-all ${
-                activeTab === 'pass' ? 'bg-white text-orange-700 shadow-md scale-105' : 'bg-white/20 text-white hover:bg-white/30'
+              className={`px-5 py-2.5 rounded-2xl font-extrabold text-sm pill-3d transition-all ${
+                activeTab === 'pass' ? 'bg-white text-orange-700 scale-105' : 'bg-white/20 text-white hover:bg-white/30'
               }`}
             >
               🎟️ माझा मासिक मेस पास & QR
             </button>
           </div>
+        </div>
+
+        {/* 3D Floating Food Showcase */}
+        <div className="hidden sm:grid grid-cols-2 gap-3 shrink-0 relative z-10">
+          {[
+            { emoji: '🍱', label: 'थाळी', delay: '0s' },
+            { emoji: '🍔', label: 'स्नॅक्स', delay: '0.4s' },
+            { emoji: '🍲', label: 'बिर्याणी', delay: '0.8s' },
+            { emoji: '🎂', label: 'केक', delay: '1.2s' }
+          ].map((tile) => (
+            <div
+              key={tile.label}
+              style={{ animationDelay: tile.delay }}
+              className="w-20 h-20 rounded-2xl bg-white/20 backdrop-blur-md border border-white/35 flex flex-col items-center justify-center tile-3d-float"
+            >
+              <span className="text-3xl drop-shadow">{tile.emoji}</span>
+              <span className="text-[11px] font-black text-white mt-0.5">{tile.label}</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -869,7 +888,7 @@ export default function StudentView({
               return (
                 <div 
                   key={item.id} 
-                  className="bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200 card-3d-hover flex flex-col justify-between"
+                  className="bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200 card-3d-pro flex flex-col justify-between"
                 >
                   <div>
                     {/* Image Header (Crisp & Well-Proportioned Food Photo) */}

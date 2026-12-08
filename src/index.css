@@ -127,3 +127,66 @@
 .pb-safe {
   padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
+
+/* Tactile 3D Hero, Cards, Buttons & Floating Dock */
+.hero-3d-card {
+  box-shadow:
+    0 18px 36px -12px rgba(234, 88, 12, 0.45),
+    0 6px 0 #c2410c,
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.card-3d-pro {
+  border-bottom: 4px solid #cbd5e1;
+  box-shadow:
+    0 12px 26px -10px rgba(15, 23, 42, 0.14),
+    0 3px 8px -2px rgba(15, 23, 42, 0.06);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.card-3d-pro:hover {
+  transform: perspective(900px) rotateX(2deg) translateY(-5px);
+  box-shadow:
+    0 22px 38px -12px rgba(234, 88, 12, 0.24),
+    0 8px 16px -6px rgba(15, 23, 42, 0.10);
+}
+
+.btn-3d-orange {
+  box-shadow: 0 4px 0 #c2410c, 0 8px 16px -4px rgba(234, 88, 12, 0.35);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.btn-3d-orange:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #c2410c;
+}
+
+.btn-3d-dark {
+  box-shadow: 0 4px 0 #020617, 0 6px 12px -4px rgba(15, 23, 42, 0.3);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.btn-3d-dark:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #020617;
+}
+
+.nav-3d-dock {
+  border-top-left-radius: 26px;
+  border-top-right-radius: 26px;
+  box-shadow: 0 -10px 32px rgba(234, 88, 12, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+@keyframes float3dSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+
+.tile-3d-float {
+  box-shadow: 0 10px 20px -6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  animation: float3dSlow 3.6s ease-in-out infinite;
+}

@@ -944,20 +944,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Fixed Mobile Bottom Navigation Bar (Large Swiggy / Zomato App-style Bar) */}
+      {/* Fixed Mobile Bottom Navigation Bar (3D Floating Dock) */}
       {role === 'student' && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t-2 border-slate-200 px-3 pt-3 pb-safe flex items-center justify-around shadow-[0_-10px_28px_rgba(0,0,0,0.12)]">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t-2 border-orange-200 nav-3d-dock px-3 pt-3 pb-safe flex items-center justify-around">
           <button
             type="button"
             onClick={() => {
               setStudentTab('browse');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center gap-1 px-4 py-2 rounded-2xl text-sm font-black transition ${
-              studentTab === 'browse' ? 'text-orange-600 bg-orange-50 scale-105 shadow-xs' : 'text-slate-600'
+            className={`flex flex-col items-center gap-1 px-4 py-2.5 rounded-2xl text-sm sm:text-base font-black transition ${
+              studentTab === 'browse' ? 'text-orange-600 bg-orange-50 scale-105 shadow-xs' : 'text-slate-700'
             }`}
           >
-            <Home className="w-7 h-7" />
+            <Home className="w-8 h-8" />
             <span>Home</span>
           </button>
 
