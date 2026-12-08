@@ -280,6 +280,20 @@ export default function LoginPage({ messes, onLogin, onRegisterMess }) {
                 👨‍🍳 Demo Owner
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                onLogin({
+                  role: 'admin',
+                  name: 'अथर्व माळी (Admin)',
+                  phone: '9876543210',
+                  messId: null
+                })
+              }
+              className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-bold transition"
+            >
+              💼 Admin Commission Dashboard (तुमची कमाई पहा)
+            </button>
           </div>
         </div>
       </div>

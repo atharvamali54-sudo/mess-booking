@@ -22,6 +22,7 @@ import YourOrdersModal from './components/YourOrdersModal';
 import MaskedCallModal from './components/MaskedCallModal';
 import CartModal from './components/CartModal';
 import LoginPage from './components/LoginPage';
+import AdminDashboard from './components/AdminDashboard';
 import { initialMesses, initialOrders, initialSubscriptions } from './data/mockData';
 import {
   STORAGE_KEYS,
@@ -527,6 +528,12 @@ export default function App() {
             onAddToCart={handleAddToCart}
             onUpdateCartQty={handleUpdateCartQty}
             onOpenCart={() => setCartModalOpen(true)}
+          />
+        ) : role === 'admin' ? (
+          <AdminDashboard
+            messes={messes}
+            orders={orders}
+            subscriptions={subscriptions}
           />
         ) : (
           <MessOwnerDashboard 
