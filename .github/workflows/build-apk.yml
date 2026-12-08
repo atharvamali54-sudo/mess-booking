@@ -50,32 +50,39 @@ jobs:
         working-directory: ./android
         run: chmod +x gradlew
 
-      - name: Build Android APK
+      - name: Generate Release Keystore & Build Signed Release APK
         working-directory: ./android
-        run: ./gradlew assembleDebug --stacktrace
+        env:
+          KEYSTORE_FILE: /tmp/messbooking-release.jks
+          KEYSTORE_PASSWORD: MessBookingRelease2026
+          KEY_ALIAS: messbooking
+          KEY_PASSWORD: MessBookingRelease2026
+        run: |
+          keytool -genkeypair -v -keystore /tmp/messbooking-release.jks -alias messbooking -keyalg RSA -keysize 2048 -validity 10000 -storepass MessBookingRelease2026 -keypass MessBookingRelease2026 -dname "CN=Mess Booking, OU=App, O=MessBooking, L=Pune, S=Maharashtra, C=IN"
+          ./gradlew assembleRelease --stacktrace
 
       - name: Prepare Release Files
         run: |
           mkdir -p release-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/MessBooking-Android.apk
+          cp android/app/build/outputs/apk/release/app-release.apk release-apk/MessBooking-Release.apk
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MessBooking-Android-Build
-          path: release-apk/MessBooking-Android.apk
+          path: release-apk/MessBooking-Release.apk
           retention-days: 30
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
         with:
-          tag_name: v1.0.0-apk
-          name: "Mess Booking Android App (APK)"
+          tag_name: v1.0.1-apk
+          name: "Mess Booking Android App (Release Signed APK)"
           body: |
-            ## 📱 मेस बुकिंग (Mess Booking) Android App
-            - **MessBooking-Android.apk**: Android मोबाईलवर इंस्टॉल करण्यासाठी.
+            ## 📱 मेस बुकिंग (Mess Booking) Android App (Release Signed)
+            - **MessBooking-Release.apk**: PhonePe Appstore व Android मोबाईलसाठी Release-Signed APK.
             - **Privacy Policy URL:** https://atharvamali54-sudo.github.io/mess-booking/privacy.html
-          files: release-apk/MessBooking-Android.apk
+          files: release-apk/MessBooking-Release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
