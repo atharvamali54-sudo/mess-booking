@@ -22,7 +22,9 @@ export const DB_PATHS = {
   SUBS: 'settings/messBooking/subscriptions',
   USER_PREFS: 'settings/messBooking/userPrefs',
   AUTH_ACCOUNTS: 'settings/messBooking/authAccounts',
-  LOGIN_OTPS: 'settings/messBooking/loginOtps'
+  LOGIN_OTPS: 'settings/messBooking/loginOtps',
+  TICKETS: 'settings/messBooking/tickets',
+  PAYOUTS: 'settings/messBooking/payouts'
 };
 
 const normalizeArray = (val) => {
@@ -157,6 +159,8 @@ export const registerAuthAccountInDb = async ({ role, phone, pin, name, messId =
       ? 'admin_master'
       : role === 'owner'
       ? `owner_${messId}`
+      : role === 'delivery'
+      ? `delivery_${cleanPhone}`
       : `student_${cleanPhone}`;
 
   const accountObj = {
@@ -190,13 +194,34 @@ export const verifyAuthAccountInDb = async ({
       ? 'admin_master'
       : role === 'owner'
       ? `owner_${messId}`
+      : role === 'delivery'
+      ? `delivery_${cleanPhone}`
       : `student_${cleanPhone}`;
 
   const accRef = ref(database, `${DB_PATHS.AUTH_ACCOUNTS}/${accountKey}`);
   const snap = await get(accRef);
 
   if (!snap.exists()) {
-    // Seed default Admin or pre-existing Mess Owner once in Firebase RTDB
+    // Seed default Admin, Delivery Partner, or pre-existing Mess Owner once in Firebase RTDB
+    if (role === 'delivery') {
+      if (String(pin).trim() !== '1234') {
+        return {
+          ok: false,
+          message: '❌ नवीन डिलिव्हरी पार्टनरसाठी डिफॉल्ट पिन `1234` टाका.'
+        };
+      }
+      const defaultRider = {
+        role: 'delivery',
+        phone: cleanPhone,
+        pin: '1234',
+        name: name?.trim() || 'डिलिव्हरी पार्टनर',
+        messId: null,
+        verified: true
+      };
+      await set(accRef, defaultRider);
+      return { ok: true, account: defaultRider };
+    }
+
     if (role === 'admin') {
       const defaultAdmin = {
         role: 'admin',

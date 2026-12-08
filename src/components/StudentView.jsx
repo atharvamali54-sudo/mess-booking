@@ -175,6 +175,7 @@ export default function StudentView({
       coords: orderMode === 'delivery' ? coords : null,
       address: orderMode === 'delivery' ? studentDetails.address : 'मेस/शॉपवर स्वतः येऊन घेणार (Self-Pickup)',
       orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      createdAt: Date.now(),
       paymentStatus: paymentStatusText,
       razorpayPaymentId
     };

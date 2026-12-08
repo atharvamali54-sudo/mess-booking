@@ -12,7 +12,8 @@ import {
   ShieldCheck,
   PlusCircle,
   KeyRound,
-  Briefcase
+  Briefcase,
+  Truck
 } from 'lucide-react';
 import RegisterMessModal from './RegisterMessModal';
 import {
@@ -175,6 +176,29 @@ export default function LoginPage({ messes, onLogin, onRegisterMess }) {
           phone: check.account.phone,
           messId: null
         });
+      } else if (selectedRole === 'delivery') {
+        if (password.trim().length < 4) {
+          setError('कृपया डिलिव्हरी पार्टनर पिन टाका (उदा. 1234).');
+          setLoading(false);
+          return;
+        }
+        const check = await verifyAuthAccountInDb({
+          role: 'delivery',
+          phone: cleanPhone,
+          pin: password.trim(),
+          name
+        });
+        if (!check.ok) {
+          setError(check.message);
+          setLoading(false);
+          return;
+        }
+        onLogin({
+          role: 'delivery',
+          name: check.account.name || name.trim() || 'डिलिव्हरी पार्टनर',
+          phone: cleanPhone,
+          messId: null
+        });
       }
     } catch {
       setError('Firebase डेटाबेसशी संपर्क करताना अडचण आली. पुन्हा प्रयत्न करा.');
@@ -240,8 +264,8 @@ export default function LoginPage({ messes, onLogin, onRegisterMess }) {
             <p className="text-xs text-slate-500 mt-0.5">तुमचा रोल निवडा — डेटाबेस व्हेरिफिकेशनसह पुढे जा</p>
           </div>
 
-          {/* 3 Role Cards Selector: Customer, Owner, Admin */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* 4 Role Cards Selector: Customer, Owner, Delivery Boy, Admin */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button
               type="button"
               onClick={() => {
@@ -249,14 +273,14 @@ export default function LoginPage({ messes, onLogin, onRegisterMess }) {
                 setError('');
                 setOtpSentCode('');
               }}
-              className={`p-3 rounded-2xl border-2 text-left transition-all ${
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all ${
                 selectedRole === 'student'
                   ? 'border-orange-600 bg-orange-50/70 shadow-sm'
                   : 'border-slate-200 hover:border-slate-300'
               }`}
             >
               <GraduationCap className={`w-5 h-5 mb-1 ${selectedRole === 'student' ? 'text-orange-600' : 'text-slate-400'}`} />
-              <div className="text-xs font-extrabold text-slate-900">Customer</div>
+              <div className="text-[11px] font-extrabold text-slate-900">Customer</div>
               <div className="text-[10px] text-slate-500">ऑर्डर व पास</div>
             </button>
 
@@ -266,15 +290,32 @@ export default function LoginPage({ messes, onLogin, onRegisterMess }) {
                 setSelectedRole('owner');
                 setError('');
               }}
-              className={`p-3 rounded-2xl border-2 text-left transition-all ${
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all ${
                 selectedRole === 'owner'
                   ? 'border-orange-600 bg-orange-50/70 shadow-sm'
                   : 'border-slate-200 hover:border-slate-300'
               }`}
             >
               <ChefHat className={`w-5 h-5 mb-1 ${selectedRole === 'owner' ? 'text-orange-600' : 'text-slate-400'}`} />
-              <div className="text-xs font-extrabold text-slate-900">Mess Owner</div>
-              <div className="text-[10px] text-slate-500">मेस व डिलिव्हरी</div>
+              <div className="text-[11px] font-extrabold text-slate-900">Mess Owner</div>
+              <div className="text-[10px] text-slate-500">मेस मॅनेजर</div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedRole('delivery');
+                setError('');
+              }}
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all ${
+                selectedRole === 'delivery'
+                  ? 'border-emerald-600 bg-emerald-50/70 shadow-sm'
+                  : 'border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <Truck className={`w-5 h-5 mb-1 ${selectedRole === 'delivery' ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <div className="text-[11px] font-extrabold text-slate-900">Delivery Boy</div>
+              <div className="text-[10px] text-slate-500">रूट व कमाई</div>
             </button>
 
             <button
@@ -283,14 +324,14 @@ export default function LoginPage({ messes, onLogin, onRegisterMess }) {
                 setSelectedRole('admin');
                 setError('');
               }}
-              className={`p-3 rounded-2xl border-2 text-left transition-all ${
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all ${
                 selectedRole === 'admin'
                   ? 'border-slate-900 bg-slate-100 shadow-sm'
                   : 'border-slate-200 hover:border-slate-300'
               }`}
             >
               <Briefcase className={`w-5 h-5 mb-1 ${selectedRole === 'admin' ? 'text-slate-900' : 'text-slate-400'}`} />
-              <div className="text-xs font-extrabold text-slate-900">Admin</div>
+              <div className="text-[11px] font-extrabold text-slate-900">Admin</div>
               <div className="text-[10px] text-slate-500">मास्टर पोर्टल</div>
             </button>
           </div>

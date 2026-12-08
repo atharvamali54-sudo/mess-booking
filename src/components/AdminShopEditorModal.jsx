@@ -9,8 +9,10 @@ import {
   Utensils,
   MapPin,
   Phone,
-  User
+  User,
+  Upload
 } from 'lucide-react';
+import { compressImageFile } from '../services/imageUpload';
 
 const PRESET_IMAGES = {
   mess: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80',
@@ -253,11 +255,32 @@ export default function AdminShopEditorModal({ isOpen, onClose, initialShop, onS
             </div>
           </div>
 
-          {/* Photo URL + Live Preview */}
+          {/* Photo Gallery Upload + URL + Live Preview */}
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-            <label className="block font-bold text-slate-700 flex items-center gap-1.5">
-              <ImageIcon className="w-4 h-4 text-orange-600" /> फोटो लिंक (Image URL):
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-bold text-slate-700 flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-orange-600" /> दुकानाचा फोटो (गॅलरीतून अपलोड किंवा URL):
+              </label>
+              <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-xs">
+                <Upload className="w-3.5 h-3.5" />
+                <span>गॅलरीतून फोटो निवडा</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressImageFile(file, 640, 0.72);
+                      setForm((prev) => ({ ...prev, image: compressed }));
+                    } catch (err) {
+                      alert(err?.message || 'फोटो अपलोड अयशस्वी.');
+                    }
+                  }}
+                />
+              </label>
+            </div>
             <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
               <img
                 src={form.image || PRESET_IMAGES.mess}
@@ -266,10 +289,10 @@ export default function AdminShopEditorModal({ isOpen, onClose, initialShop, onS
               />
               <div className="flex-1 w-full space-y-1.5">
                 <input
-                  type="url"
+                  type="text"
                   value={form.image}
                   onChange={(e) => setForm({ ...form, image: e.target.value })}
-                  placeholder="https://images.unsplash.com/..."
+                  placeholder="किंवा फोटोची लिंक (https://...) टाका"
                   className="w-full p-2 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
                 />
                 <div className="flex flex-wrap gap-1">

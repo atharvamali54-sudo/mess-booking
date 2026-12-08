@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   X, 
   ShoppingBag, 
@@ -9,14 +9,74 @@ import {
   Phone, 
   MapPin, 
   AlertCircle,
-  Star
+  Star,
+  Download,
+  LifeBuoy,
+  XCircle,
+  Timer
 } from 'lucide-react';
 import OrderStatus3D from './OrderStatus3D';
 
-export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, onAddReview }) {
+const downloadOrderReceipt = (order) => {
+  const html = `<!DOCTYPE html>
+<html lang="mr">
+<head><meta charset="utf-8"><title>Receipt - ${order.tokenNumber}</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 24px; max-width: 520px; margin: auto; color: #0f172a; }
+  .box { border: 2px solid #e2e8f0; border-radius: 14px; padding: 20px; }
+  .head { display: flex; justify-content: space-between; border-bottom: 1px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; margin: 6px 0; font-size: 14px; }
+  .total { font-weight: 800; font-size: 18px; border-top: 2px solid #0f172a; padding-top: 10px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="head">
+      <div><strong>मेस बुकिंग (Mess Booking)</strong><br/><small>${order.messName}</small></div>
+      <div style="text-align:right"><strong>Token: ${order.tokenNumber}</strong><br/><small>${order.id}</small></div>
+    </div>
+    <div class="row"><span>ग्राहक:</span><span>${order.studentName} (${order.studentPhone})</span></div>
+    <div class="row"><span>पत्ता:</span><span>${order.address}</span></div>
+    <div class="row"><span>वेळ:</span><span>${order.orderTime}</span></div>
+    <div class="row"><span>पदार्थ:</span><span>${order.mealType} × ${order.quantity}</span></div>
+    <div class="row"><span>मूळ रक्कम:</span><span>₹${order.basePrice}</span></div>
+    <div class="row"><span>डिलिव्हरी चार्ज:</span><span>₹${order.deliveryFee || 0}</span></div>
+    <div class="row total"><span>एकूण रक्कम (${order.paymentStatus || 'Paid'}):</span><span>₹${order.totalAmount}</span></div>
+    <p style="text-align:center;font-size:12px;color:#64748b;margin-top:16px;">धन्यवाद! पुन्हा भेट द्या.</p>
+  </div>
+</body></html>`;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Receipt-${order.tokenNumber || order.id}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+export default function YourOrdersModal({
+  isOpen,
+  onClose,
+  orders,
+  onCallMess,
+  onAddReview,
+  onCancelOrder,
+  onSubmitTicket
+}) {
   const [reviewingOrderId, setReviewingOrderId] = useState(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const [helpOrderId, setHelpOrderId] = useState(null);
+  const [issueType, setIssueType] = useState('जेवणाला उशीर होत आहे');
+  const [issueMsg, setIssueMsg] = useState('');
+  const [ticketSentMsg, setTicketSentMsg] = useState('');
+  const [nowMs, setNowMs] = useState(Date.now());
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -56,6 +116,13 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
               const isReady = order.status === 'Ready';
               const isPreparing = order.status === 'Preparing';
               const isDelivered = order.status === 'Delivered';
+              const isCancelled = order.status === 'Cancelled';
+              const isPending = order.status === 'Pending';
+
+              // Live 20-minute ETA countdown once accepted (Preparing / Ready)
+              const startTs = order.acceptedAt || order.createdAt || nowMs;
+              const elapsedMins = Math.floor((nowMs - startTs) / 60000);
+              const etaMinsLeft = Math.max(2, 20 - elapsedMins);
 
               return (
                 <div 
@@ -101,7 +168,7 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
                       }`}>
                         {(isDelivered || isReady) && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
                         {isPreparing && <Clock className="w-3 h-3 text-amber-600 animate-spin" />}
-                        {isDelivered ? 'पूर्ण झाली (Delivered)' : isReady ? 'तयार आहे (Ready)' : isPreparing ? 'बनत आहे (Cooking)' : 'नोंदवली (Pending)'}
+                        {isDelivered ? 'पूर्ण झाली (Delivered)' : isCancelled ? 'रद्द केली (Cancelled)' : isReady ? 'तयार आहे (Ready)' : isPreparing ? 'बनत आहे (Cooking)' : 'नोंदवली (Pending)'}
                       </span>
                     </div>
                   </div>
@@ -125,10 +192,39 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
                   </div>
 
                   {/* 3D Animated Order Status */}
-                  <OrderStatus3D status={order.status} mode={order.mode} />
+                  {!isCancelled && <OrderStatus3D status={order.status} mode={order.mode} />}
+
+                  {/* Live 20-Min ETA Countdown when Preparing or Ready */}
+                  {(isPreparing || isReady) && (
+                    <div className="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-xs text-sky-900 font-bold flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <Timer className="w-4 h-4 text-sky-600 animate-pulse" />
+                        जेवण ~{etaMinsLeft} मिनिटांत पोहोचेल (Live ETA)
+                      </span>
+                      <span className="text-[11px] bg-white px-2 py-0.5 rounded-lg border border-sky-200 font-mono">
+                        ~{etaMinsLeft}m
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Cancel Order Button while Pending */}
+                  {isPending && onCancelOrder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`ऑर्डर ${order.tokenNumber} रद्द करायची का?`)) {
+                          onCancelOrder(order.id);
+                        }
+                      }}
+                      className="w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      <span>ऑर्डर रद्द करा (Cancel Order)</span>
+                    </button>
+                  )}
 
                   {/* Customer 4-Digit Delivery OTP Card */}
-                  {!isDelivered && (
+                  {!isDelivered && !isCancelled && (
                     <div className={`rounded-xl p-3 border flex items-center justify-between gap-2 ${
                       order.otpRequested
                         ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-200 animate-pulse'
@@ -170,6 +266,92 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, o
                       <Phone className="w-3.5 h-3.5" />
                       <span>मेस मालकाला कॉल करा (Free Masked Call)</span>
                     </button>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => downloadOrderReceipt(order)}
+                      className="py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>बिल डाउनलोड करा (Receipt)</span>
+                    </button>
+
+                    {onSubmitTicket && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHelpOrderId(helpOrderId === order.id ? null : order.id);
+                          setTicketSentMsg('');
+                        }}
+                        className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                      >
+                        <LifeBuoy className="w-3.5 h-3.5 text-orange-600" />
+                        <span>मदत / तक्रार (Help)</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {helpOrderId === order.id && onSubmitTicket && (
+                    <div className="bg-white border border-orange-200 rounded-xl p-3 space-y-2 text-xs">
+                      <div className="font-bold text-slate-800">🆘 तक्रार / मदत नोंदवा ({order.tokenNumber}):</div>
+                      <select
+                        value={issueType}
+                        onChange={(e) => setIssueType(e.target.value)}
+                        className="w-full p-2 rounded-lg border border-slate-300 bg-slate-50 font-semibold"
+                      >
+                        <option>जेवणाला उशीर होत आहे</option>
+                        <option>चुकीचा पदार्थ आला आहे</option>
+                        <option>पेमेंट / रिफंड समस्या</option>
+                        <option>इतर तक्रार</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={issueMsg}
+                        onChange={(e) => setIssueMsg(e.target.value)}
+                        placeholder="तपशील लिहा..."
+                        className="w-full p-2 rounded-lg border border-slate-300"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSubmitTicket({
+                              id: `TKT-${Date.now()}`,
+                              orderId: order.id,
+                              tokenNumber: order.tokenNumber,
+                              studentName: order.studentName,
+                              studentPhone: order.studentPhone,
+                              messName: order.messName,
+                              issueType,
+                              message: issueMsg.trim() || issueType,
+                              status: 'Open',
+                              createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                            });
+                            setIssueMsg('');
+                            setHelpOrderId(null);
+                            setTicketSentMsg('✅ तुमची तक्रार Admin कडे नोंदवली आहे!');
+                          }}
+                          className="flex-1 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-bold"
+                        >
+                          तक्रार पाठवा
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHelpOrderId(null)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-bold"
+                        >
+                          बंद
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {ticketSentMsg && (
+                    <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-2 text-center">
+                      {ticketSentMsg}
+                    </div>
                   )}
 
                   {/* Customer Rating & Review */}

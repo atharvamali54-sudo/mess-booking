@@ -22,8 +22,12 @@ export default function AdminDashboard({
   messes,
   orders,
   subscriptions,
+  payouts = [],
+  tickets = [],
   onSaveShop,
-  onToggleListingPaid
+  onToggleListingPaid,
+  onSettlePayout,
+  onResolveTicket
 }) {
   const [activeTab, setActiveTab] = useState('orders'); // 'orders', 'shops', 'fees'
   const [orderSearch, setOrderSearch] = useState('');
@@ -203,6 +207,32 @@ export default function AdminDashboard({
           >
             <CreditCard className="w-4 h-4" />
             ₹२९९ शुल्क हिशोब ({unpaidShopsCount} बाकी)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('payouts')}
+            className={`pb-2.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'payouts'
+                ? 'border-orange-600 text-orange-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <IndianRupee className="w-4 h-4" />
+            मालक Payouts & सेटलमेंट
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('tickets')}
+            className={`pb-2.5 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 ${
+              activeTab === 'tickets'
+                ? 'border-orange-600 text-orange-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Ticket className="w-4 h-4" />
+            ग्राहक तक्रारी ({tickets.filter((t) => t.status !== 'Resolved').length})
           </button>
         </div>
 
@@ -456,6 +486,112 @@ export default function AdminDashboard({
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* TAB 4: OWNER PAYOUTS & SETTLEMENT TRACKER */}
+      {activeTab === 'payouts' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-800">मेस मालक Payout & Settlement Tracker</h2>
+            <p className="text-xs text-slate-500">प्रत्येक मेसची निव्वळ कमाई (कमिशन वजा करून) — पैसे ट्रान्सफर केल्यावर Settled मार्क करा.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                  <th className="p-3">मेस / दुकान</th>
+                  <th className="p-3">एकूण देय (Net)</th>
+                  <th className="p-3">जमा केलेले (Settled)</th>
+                  <th className="p-3">बाकी (Pending)</th>
+                  <th className="p-3">ॲक्शन</th>
+                </tr>
+              </thead>
+              <tbody>
+                {messes.map((shop) => {
+                  const shopNetTotal = orderRows
+                    .filter((o) => o.messId === shop.id && o.status !== 'Cancelled')
+                    .reduce((s, o) => s + (o.ownerNetPayout || 0), 0);
+                  const settledAmt = payouts
+                    .filter((p) => p.messId === shop.id)
+                    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+                  const pendingAmt = Math.max(0, shopNetTotal - settledAmt);
+
+                  return (
+                    <tr key={shop.id} className="border-b border-slate-100 hover:bg-slate-50">
+                      <td className="p-3 font-bold text-slate-900">{shop.name}</td>
+                      <td className="p-3 font-bold">₹{shopNetTotal}</td>
+                      <td className="p-3 font-bold text-emerald-700">₹{settledAmt}</td>
+                      <td className="p-3 font-black text-orange-600">₹{pendingAmt}</td>
+                      <td className="p-3">
+                        {pendingAmt > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => onSettlePayout && onSettlePayout(shop, pendingAmt)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+                          >
+                            💸 ₹{pendingAmt} Settled करा
+                          </button>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                            ✅ सर्व Settled
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: CUSTOMER HELP / SUPPORT TICKETS */}
+      {activeTab === 'tickets' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h2 className="text-lg font-bold text-slate-800">ग्राहक तक्रारी व मदत (Support Tickets)</h2>
+          {tickets.length === 0 ? (
+            <div className="text-center py-8 text-xs text-slate-500 font-semibold">
+              🎉 सध्या एकही तक्रार नोंदवलेली नाही.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {tickets.map((t) => (
+                <div
+                  key={t.id}
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded">
+                        {t.tokenNumber}
+                      </span>
+                      <span className="font-bold text-slate-900">{t.issueType}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        t.status === 'Resolved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                      }`}>
+                        {t.status}
+                      </span>
+                    </div>
+                    <div className="text-slate-600 mt-1">{t.message}</div>
+                    <div className="text-slate-400 mt-0.5">
+                      {t.studentName} ({t.studentPhone}) • {t.messName} • {t.createdAt}
+                    </div>
+                  </div>
+                  {t.status !== 'Resolved' && onResolveTicket && (
+                    <button
+                      type="button"
+                      onClick={() => onResolveTicket(t.id)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shrink-0"
+                    >
+                      ✅ Resolved करा
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

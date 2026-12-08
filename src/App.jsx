@@ -15,10 +15,12 @@ import {
   Download,
   X,
   ShoppingCart,
-  LogOut
+  LogOut,
+  Bell
 } from 'lucide-react';
 import StudentView from './components/StudentView';
 import MessOwnerDashboard from './components/MessOwnerDashboard';
+import DeliveryPartnerDashboard from './components/DeliveryPartnerDashboard';
 import YourOrdersModal from './components/YourOrdersModal';
 import MaskedCallModal from './components/MaskedCallModal';
 import CartModal from './components/CartModal';
@@ -34,6 +36,7 @@ import {
   loadSessionUser,
   saveSessionUser
 } from './services/dbService';
+import { requestNotificationPermission, showAppNotification } from './services/notificationService';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => loadSessionUser());
@@ -41,6 +44,8 @@ export default function App() {
   const [messes, setMesses] = useState(initialMesses);
   const [orders, setOrders] = useState(initialOrders);
   const [subscriptions, setSubscriptions] = useState(initialSubscriptions);
+  const [tickets, setTickets] = useState([]);
+  const [payouts, setPayouts] = useState([]);
   const [favourites, setFavourites] = useState([]);
   const [cart, setCart] = useState([]);
   const [cartModalOpen, setCartModalOpen] = useState(false);
@@ -216,13 +221,59 @@ export default function App() {
     const unsubMesses = subscribeFirebaseCollection(DB_PATHS.MESSES, initialMesses, setMesses);
     const unsubOrders = subscribeFirebaseCollection(DB_PATHS.ORDERS, initialOrders, setOrders);
     const unsubSubs = subscribeFirebaseCollection(DB_PATHS.SUBS, initialSubscriptions, setSubscriptions);
+    const unsubTickets = subscribeFirebaseCollection(DB_PATHS.TICKETS, [], setTickets);
+    const unsubPayouts = subscribeFirebaseCollection(DB_PATHS.PAYOUTS, [], setPayouts);
 
     return () => {
       unsubMesses();
       unsubOrders();
       unsubSubs();
+      unsubTickets();
+      unsubPayouts();
     };
   }, []);
+
+  // Track previous orders to fire Background Web Push Notifications on status/OTP/new-order changes
+  const prevOrdersSnapshotRef = useRef({});
+  useEffect(() => {
+    if (!currentUser) return;
+    const prevMap = prevOrdersSnapshotRef.current;
+    const isInitialLoad = Object.keys(prevMap).length === 0;
+
+    orders.forEach((ord) => {
+      const prev = prevMap[ord.id];
+      if (!isInitialLoad) {
+        if (!prev && (role === 'owner' || role === 'delivery')) {
+          if (role === 'delivery' && ord.mode !== 'delivery') return;
+          if (role === 'owner' && currentUser?.messId && ord.messId !== currentUser.messId) return;
+          showAppNotification(
+            `🔔 नवीन ऑर्डर (${ord.tokenNumber})`,
+            `${ord.studentName} • ${ord.mealType} (₹${ord.totalAmount})`,
+            `new-order-${ord.id}`
+          );
+        } else if (prev && role === 'student') {
+          const orderPhone = (ord.studentPhone || '').replace(/\D/g, '').slice(-10);
+          const myPhone = (currentUser?.phone || '').replace(/\D/g, '').slice(-10);
+          if (orderPhone === myPhone) {
+            if (!prev.otpRequested && ord.otpRequested) {
+              showAppNotification(
+                `🔐 डिलिव्हरी OTP: ${ord.deliveryOtp}`,
+                `तुमची ऑर्डर ${ord.tokenNumber} दारात पोहोचली आहे!`,
+                `otp-${ord.id}`
+              );
+            } else if (prev.status !== ord.status && (ord.status === 'Ready' || ord.status === 'Delivered')) {
+              showAppNotification(
+                ord.status === 'Ready' ? `🍱 ऑर्डर तयार आहे (${ord.tokenNumber})` : `🎉 Enjoy Your Meal! (${ord.tokenNumber})`,
+                `${ord.messName} • ${ord.mealType}`,
+                `status-${ord.id}-${ord.status}`
+              );
+            }
+          }
+        }
+      }
+      prevMap[ord.id] = { status: ord.status, otpRequested: ord.otpRequested };
+    });
+  }, [orders, currentUser, role]);
 
   // Real-time per-user preferences (favourites & celebrated orders) in Firebase RTDB
   useEffect(() => {
@@ -245,13 +296,59 @@ export default function App() {
     setOrdersModalOpen(true);
   };
 
-  // Update order status (Owner action)
+  // Update order status (Owner / Delivery action)
   const handleUpdateOrderStatus = (orderId, newStatus) => {
-    const updated = orders.map(o =>
-      o.id === orderId ? { ...o, status: newStatus, otpRequested: newStatus === 'Delivered' ? false : o.otpRequested } : o
+    const updated = orders.map((o) => {
+      if (o.id !== orderId) return o;
+      const shouldSetAccepted = (newStatus === 'Preparing' || newStatus === 'Ready') && !o.acceptedAt;
+      return {
+        ...o,
+        status: newStatus,
+        acceptedAt: shouldSetAccepted ? Date.now() : o.acceptedAt,
+        otpRequested: newStatus === 'Delivered' ? false : o.otpRequested
+      };
+    });
+    setOrders(updated);
+    saveFirebaseCollection(DB_PATHS.ORDERS, updated);
+  };
+
+  // Cancel order (Customer while Pending)
+  const handleCancelOrder = (orderId) => {
+    const updated = orders.map((o) =>
+      o.id === orderId ? { ...o, status: 'Cancelled', otpRequested: false } : o
     );
     setOrders(updated);
     saveFirebaseCollection(DB_PATHS.ORDERS, updated);
+  };
+
+  // Customer Support / Help Ticket
+  const handleSubmitTicket = (ticket) => {
+    const updated = [ticket, ...tickets];
+    setTickets(updated);
+    saveFirebaseCollection(DB_PATHS.TICKETS, updated);
+  };
+
+  const handleResolveTicket = (ticketId) => {
+    const updated = tickets.map((t) =>
+      t.id === ticketId ? { ...t, status: 'Resolved' } : t
+    );
+    setTickets(updated);
+    saveFirebaseCollection(DB_PATHS.TICKETS, updated);
+  };
+
+  // Admin: Mark Mess Owner Payout as Settled
+  const handleSettlePayout = (shop, amount) => {
+    const newPayout = {
+      id: `PAYOUT-${Date.now()}`,
+      messId: shop.id,
+      messName: shop.name,
+      amount,
+      status: 'Settled',
+      settledAt: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    };
+    const updated = [newPayout, ...payouts];
+    setPayouts(updated);
+    saveFirebaseCollection(DB_PATHS.PAYOUTS, updated);
   };
 
   // Trigger / send 4-digit Delivery OTP to Customer when Delivery Man clicks "Delivered"
@@ -397,6 +494,7 @@ export default function App() {
     setCurrentUser(userObj);
     setCart([]);
     saveSessionUser(userObj);
+    requestNotificationPermission();
   };
 
   const handleLogout = () => {
@@ -620,13 +718,26 @@ export default function App() {
             messes={messes}
             orders={orders}
             subscriptions={subscriptions}
+            payouts={payouts}
+            tickets={tickets}
             onSaveShop={handleAdminSaveShop}
             onToggleListingPaid={handleToggleListingPaid}
+            onSettlePayout={handleSettlePayout}
+            onResolveTicket={handleResolveTicket}
+          />
+        ) : role === 'delivery' ? (
+          <DeliveryPartnerDashboard
+            orders={orders}
+            currentUser={currentUser}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
+            onRequestDeliveryOtp={handleRequestDeliveryOtp}
+            onStartMaskedCall={(order) => handleStartMaskedCall('student', order, `${order.studentName} (Masked)`)}
           />
         ) : (
           <MessOwnerDashboard 
             messes={messes}
             orders={orders}
+            payouts={payouts}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onRequestDeliveryOtp={handleRequestDeliveryOtp}
             onUpdateMenu={handleUpdateMenu}
@@ -654,6 +765,8 @@ export default function App() {
         onClose={() => setOrdersModalOpen(false)}
         orders={studentOrders}
         onAddReview={handleAddReview}
+        onCancelOrder={handleCancelOrder}
+        onSubmitTicket={handleSubmitTicket}
         onCallMess={(order) => {
           setOrdersModalOpen(false);
           handleStartMaskedCall('owner', order, `${order.messName} (Masked)`);

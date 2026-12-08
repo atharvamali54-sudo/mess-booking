@@ -67,6 +67,7 @@ const toE164 = (phone) => {
 export default function MessOwnerDashboard({ 
   messes, 
   orders, 
+  payouts = [],
   onUpdateOrderStatus, 
   onRequestDeliveryOtp,
   onUpdateMenu, 
@@ -316,6 +317,38 @@ export default function MessOwnerDashboard({
           <div className="text-[11px] text-purple-600 font-semibold">प्रति डबा पॅकिंग/डिलिव्हरी</div>
         </div>
       </div>
+
+      {/* Payout & Settlement Tracker Card */}
+      {(() => {
+        const isMess = activeMess?.categoryType === 'mess';
+        const netEarn = messOrders
+          .filter((o) => o.status !== 'Cancelled')
+          .reduce((s, o) => {
+            const comm = !isMess ? Math.round((o.basePrice || 0) * 0.10) : 0;
+            const fee = o.deliveryFee || 0;
+            return s + Math.max(0, (o.totalAmount || 0) - comm - fee);
+          }, 0);
+        const settledList = payouts.filter((p) => p.messId === activeMess.id);
+        const settledSum = settledList.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const pendingPayout = Math.max(0, netEarn - settledSum);
+        return (
+          <div className="bg-gradient-to-r from-emerald-50 via-white to-amber-50 rounded-2xl border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div>
+              <div className="font-black text-slate-900 text-sm">
+                🏦 Payout & Settlement Status (Admin कडून पैसे)
+              </div>
+              <div className="text-slate-600 mt-0.5">
+                निव्वळ कमाई: <strong>₹{netEarn}</strong> • जमा झालेले (Settled): <strong className="text-emerald-700">₹{settledSum}</strong> • येणे बाकी (Pending): <strong className="text-orange-600">₹{pendingPayout}</strong>
+              </div>
+            </div>
+            <span className={`px-3 py-1.5 rounded-full font-black text-[11px] shrink-0 ${
+              pendingPayout === 0 ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 border border-amber-300'
+            }`}>
+              {pendingPayout === 0 ? '✅ All Settled' : `⏳ ₹${pendingPayout} Pending Payout`}
+            </span>
+          </div>
+        );
+      })()}
 
       {/* Tabs Switcher */}
       <div className="flex border-b border-slate-200 gap-4">
