@@ -72,10 +72,10 @@ export default function StudentView({
   const [studentDetails, setStudentDetails] = useState({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
-    buildingName: 'ओंकार हॉस्टेल',
-    address: 'रूम नं. १०४, ओंकार हॉस्टेल, कॉलेज रोड'
+    buildingName: '',
+    address: ''
   });
-  const [coords, setCoords] = useState({ lat: 18.5204, lng: 73.8567 });
+  const [coords, setCoords] = useState(null);
   const [activeTab, setActiveTab] = useState('browse'); // 'browse', 'pass'
 
   // Filtered messes / shops (with Search & Favourites)
@@ -1141,7 +1141,10 @@ export default function StudentView({
                     onChangeCoords={setCoords}
                     buildingName={studentDetails.buildingName}
                     onChangeBuildingName={(val) =>
-                      setStudentDetails({ ...studentDetails, buildingName: val })
+                      setStudentDetails((prev) => ({ ...prev, buildingName: val }))
+                    }
+                    onChangeAddress={(val) =>
+                      setStudentDetails((prev) => ({ ...prev, address: val }))
                     }
                   />
                 </div>

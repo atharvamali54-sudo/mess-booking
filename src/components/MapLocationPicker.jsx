@@ -16,7 +16,8 @@ export default function MapLocationPicker({
   coords,
   onChangeCoords,
   buildingName,
-  onChangeBuildingName
+  onChangeBuildingName,
+  onChangeAddress
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -27,6 +28,49 @@ export default function MapLocationPicker({
   const [gpsStatus, setGpsStatus] = useState('');
 
   const activeCoords = coords || DEFAULT_COORDS;
+
+  // Reverse geocode lat/lng using OpenStreetMap Nominatim to auto-fill Building Name & Address
+  const reverseGeocodeAndFill = async (lat, lng) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const addr = data?.address || {};
+      const detectedBuilding =
+        addr.building ||
+        addr.house_name ||
+        addr.amenity ||
+        addr.apartments ||
+        addr.hostel ||
+        addr.neighbourhood ||
+        addr.suburb ||
+        addr.road ||
+        '';
+      const formattedAddress =
+        [
+          addr.house_number,
+          addr.road,
+          addr.neighbourhood || addr.suburb,
+          addr.city || addr.town || addr.village,
+          addr.postcode
+        ]
+          .filter(Boolean)
+          .join(', ') ||
+        data?.display_name ||
+        '';
+
+      if (detectedBuilding && onChangeBuildingName) {
+        onChangeBuildingName(detectedBuilding);
+      }
+      if (formattedAddress && onChangeAddress) {
+        onChangeAddress(formattedAddress);
+      }
+    } catch {
+      // ignore network errors during reverse geocoding
+    }
+  };
 
   useEffect(() => {
     if (!showMap || !mapContainerRef.current) return;
@@ -48,14 +92,18 @@ export default function MapLocationPicker({
 
       marker.on('dragend', () => {
         const pos = marker.getLatLng();
-        onChangeCoords({ lat: Number(pos.lat.toFixed(6)), lng: Number(pos.lng.toFixed(6)) });
+        const next = { lat: Number(pos.lat.toFixed(6)), lng: Number(pos.lng.toFixed(6)) };
+        onChangeCoords(next);
         setGpsStatus('मॅपवर अचूक पिन सेट केला आहे ✅');
+        reverseGeocodeAndFill(next.lat, next.lng);
       });
 
       map.on('click', (e) => {
         marker.setLatLng(e.latlng);
-        onChangeCoords({ lat: Number(e.latlng.lat.toFixed(6)), lng: Number(e.latlng.lng.toFixed(6)) });
+        const next = { lat: Number(e.latlng.lat.toFixed(6)), lng: Number(e.latlng.lng.toFixed(6)) };
+        onChangeCoords(next);
         setGpsStatus('मॅपवर अचूक पिन सेट केला आहे ✅');
+        reverseGeocodeAndFill(next.lat, next.lng);
       });
 
       mapInstanceRef.current = map;
@@ -98,8 +146,9 @@ export default function MapLocationPicker({
           lng: Number(pos.coords.longitude.toFixed(6))
         };
         onChangeCoords(next);
-        setGpsStatus('अचूक GPS लोकेशन जोडले आहे ✅');
+        setGpsStatus('अचूक GPS लोकेशन व पत्ता जोडला आहे ✅');
         setDetecting(false);
+        reverseGeocodeAndFill(next.lat, next.lng);
       },
       () => {
         setGpsStatus('GPS परवानगी नाही — मॅपवर क्लिक करून पिन सेट करा.');
