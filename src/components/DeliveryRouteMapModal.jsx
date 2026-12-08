@@ -77,9 +77,9 @@ export default function DeliveryRouteMapModal({
   const [detectingGps, setDetectingGps] = useState(false);
   const [gpsStatus, setGpsStatus] = useState('');
 
-  // Only active delivery orders (not Pickup, not already Delivered)
+  // Only delivery orders dispatched by Mess Owner ('Ready' / Out for Delivery)
   const activeDeliveries = orders.filter(
-    (o) => o.mode === 'delivery' && o.status !== 'Delivered'
+    (o) => o.mode === 'delivery' && o.status === 'Ready'
   );
 
   // Sort by nearest distance from driverPos
@@ -420,7 +420,7 @@ export default function DeliveryRouteMapModal({
             </form>
           ) : sortedDeliveries.length === 0 ? (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-6 text-center text-emerald-800 font-bold text-sm">
-              🎉 सर्व डिलिव्हरी ऑर्डर्स पूर्ण झाल्या आहेत! सध्या एकही पेंडिंग डिलिव्हरी नाही.
+              🚚 सध्या एकही "डिलिव्हरीला द्या (Ready)" ऑर्डर मॅपवर नाही! मेस मालकाने ऑर्डर डिलिव्हरीला पाठवल्यावर इथे दिसेल.
             </div>
           ) : !routeStarted ? (
             <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">

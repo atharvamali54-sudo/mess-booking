@@ -528,7 +528,7 @@ export default function MessOwnerDashboard({
                           : 'border-slate-300 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      Ready / Out
+                      {order.mode === 'delivery' ? '🚚 डिलिव्हरीला द्या' : 'Ready / Pickup'}
                     </button>
 
                     <button

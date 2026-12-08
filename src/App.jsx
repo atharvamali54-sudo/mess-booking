@@ -280,13 +280,26 @@ export default function App() {
     orders.forEach((ord) => {
       const prev = prevMap[ord.id];
       if (!isInitialLoad) {
-        if (!prev && (role === 'owner' || role === 'delivery')) {
-          if (role === 'delivery' && ord.mode !== 'delivery') return;
-          if (role === 'owner' && currentUser?.messId && ord.messId !== currentUser.messId) return;
+        if (!prev && role === 'owner') {
+          if (currentUser?.messId && ord.messId !== currentUser.messId) return;
           showAppNotification(
             `🔔 नवीन ऑर्डर (${ord.tokenNumber})`,
             `${ord.studentName} • ${ord.mealType} (₹${ord.totalAmount})`,
             `new-order-${ord.id}`
+          );
+        } else if (prev && role === 'owner' && prev.status !== 'Delivered' && ord.status === 'Delivered') {
+          if (!currentUser?.messId || ord.messId === currentUser.messId) {
+            showAppNotification(
+              `✅ ऑर्डर Delivered झाली! (${ord.tokenNumber})`,
+              `डिलिव्हरी बॉयने ${ord.studentName} कडून OTP घेऊन ऑर्डर पूर्ण केली.`,
+              `owner-delivered-${ord.id}`
+            );
+          }
+        } else if (role === 'delivery' && ord.mode === 'delivery' && ord.status === 'Ready' && (!prev || prev.status !== 'Ready')) {
+          showAppNotification(
+            `🚚 डिलिव्हरीसाठी नवीन ऑर्डर (${ord.tokenNumber})`,
+            `${ord.messName} → ${ord.buildingName || ord.address}`,
+            `delivery-ready-${ord.id}`
           );
         } else if (prev && role === 'student') {
           const orderPhone = (ord.studentPhone || '').replace(/\D/g, '').slice(-10);

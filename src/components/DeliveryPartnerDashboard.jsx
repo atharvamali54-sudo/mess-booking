@@ -26,7 +26,8 @@ export default function DeliveryPartnerDashboard({
   const [otpError, setOtpError] = useState('');
 
   const deliveryOrders = orders.filter((o) => o.mode === 'delivery' && o.status !== 'Cancelled');
-  const activeDeliveries = deliveryOrders.filter((o) => o.status !== 'Delivered');
+  // Only show orders that Mess Owner has marked 'Ready' (Out for Delivery)
+  const activeDeliveries = deliveryOrders.filter((o) => o.status === 'Ready');
   const completedDeliveries = deliveryOrders.filter((o) => o.status === 'Delivered');
 
   // Delivery boy earns ₹25 per completed delivery (₹5 delivery fee + ₹20 platform incentive)
@@ -107,7 +108,7 @@ export default function DeliveryPartnerDashboard({
 
         {activeDeliveries.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm font-bold">
-            🎉 सध्या एकही पेंडिंग डिलिव्हरी नाही! सर्व ऑर्डर्स पूर्ण झाल्या आहेत.
+            🚚 सध्या एकही डिलिव्हरी ऑर्डर तयार नाही! मेस मालकाने ऑर्डर "डिलिव्हरीला द्या (Ready / Out)" केल्यावरच ती तुम्हाला इथे दिसेल.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
