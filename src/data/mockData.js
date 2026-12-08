@@ -277,6 +277,61 @@ export const initialMesses = [
       { id: 'c5', name: 'पायनापल फ्रेश केक (१/२ kg)', price: 220, image: '🍍' },
       { id: 'c6', name: 'हॉट ब्राउनी विथ चॉकलेट सॉस', price: 70, image: '🥮' }
     ]
+  },
+
+  // 5. HOTEL RELAX (Big Family Restaurant - Huge Veg & Non-Veg Full Menu)
+  {
+    id: 'hotel-relax',
+    name: 'हॉटेल रिलॅक्स (Hotel Relax Veg & Non-Veg)',
+    ownerName: 'विक्रम देशमुख (Vikram Deshmukh)',
+    ownerPhone: '+91 98220 11223',
+    type: 'Veg & Non-Veg Family Hotel',
+    categoryType: 'biryani',
+    pureVeg: false,
+    categories: ['veg', 'nonveg', 'biryani', 'snacks'],
+    hasBiryani: true,
+    hasSnacks: true,
+    hasCake: false,
+    rating: 4.8,
+    reviewsCount: 410,
+    location: 'मुख्य हायवे चौक, कॉलेज रोड',
+    distance: '0.6 km',
+    image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80',
+    deliveryExtraCharge: 5,
+    features: ['Veg & Non-Veg मोठा मेनू', 'लाइव्ह तंदूर व बिर्याणी', 'फास्ट रूम डिलिव्हरी', 'फॅमिली व विद्यार्थी स्पेशल'],
+    menuItems: [
+      // Veg Starters & Snacks
+      { id: 'rx1', name: 'पनीर चिली ड्राय (Paneer Chilli)', price: 150, image: '🧀' },
+      { id: 'rx2', name: 'वेज मंचुरियन (Veg Manchurian)', price: 120, image: '🥟' },
+      { id: 'rx3', name: 'पनीर टिक्का तंदूरी (Paneer Tikka)', price: 180, image: '🍢' },
+      { id: 'rx4', name: 'हराभरा कबाब (Hara Bhara Kabab)', price: 130, image: '🥗' },
+      { id: 'rx5', name: 'क्रिस्पी वेज (Crispy Veg)', price: 140, image: '🍟' },
+      // Veg Main Course
+      { id: 'rx6', name: 'पनीर बटर मसाला (Paneer Butter Masala)', price: 170, image: '🍛' },
+      { id: 'rx7', name: 'कढई पनीर (Kadai Paneer)', price: 165, image: '🍲' },
+      { id: 'rx8', name: 'वेज कोल्हापुरी (Veg Kolhapuri)', price: 145, image: '🌶️' },
+      { id: 'rx9', name: 'काजू करी (Kaju Curry)', price: 190, image: '🥣' },
+      { id: 'rx10', name: 'दाल तडका / दाल फ्राय (Dal Tadka)', price: 110, image: '🍲' },
+      { id: 'rx11', name: 'मशरूम मसाला (Mushroom Masala)', price: 160, image: '🍄' },
+      { id: 'rx12', name: 'रिलॅक्स स्पेशल वेज थाळी (Veg Thali)', price: 140, image: '🍱' },
+      // Non-Veg Starters
+      { id: 'rx13', name: 'चिकन लॉलिवूड / लॉलीपॉप (Chicken Lollipop - 6 pcs)', price: 180, image: '🍗' },
+      { id: 'rx14', name: 'चिकन चिली (Chicken Chilli)', price: 175, image: '🌶️' },
+      { id: 'rx15', name: 'चिकन तंदूरी हाफ (Tandoori Chicken Half)', price: 210, image: '🔥' },
+      { id: 'rx16', name: 'चिकन ६५ (Chicken 65)', price: 170, image: '🍖' },
+      // Non-Veg Main Course
+      { id: 'rx17', name: 'बटर चिकन (Butter Chicken)', price: 220, image: '🍛' },
+      { id: 'rx18', name: 'चिकन हंडी हाफ (Chicken Handi)', price: 260, image: '🍲' },
+      { id: 'rx19', name: 'मटण कोल्हापुरी (Mutton Kolhapuri)', price: 280, image: '🍖' },
+      { id: 'rx20', name: 'रिलॅक्स स्पेशल चिकन थाळी (Chicken Thali)', price: 190, image: '🍱' },
+      { id: 'rx21', name: 'अंडा करी मसाला (Egg Curry)', price: 120, image: '🥚' },
+      // Biryani, Rice & Roti
+      { id: 'rx22', name: 'चिकन दम बिर्याणी (Chicken Dum Biryani)', price: 170, image: '🍚' },
+      { id: 'rx23', name: 'मटण दम बिर्याणी (Mutton Dum Biryani)', price: 230, image: '🍲' },
+      { id: 'rx24', name: 'वेज हैदराबादी बिर्याणी (Veg Biryani)', price: 140, image: '🥗' },
+      { id: 'rx25', name: 'बटर गार्लिक नान (Butter Garlic Naan)', price: 45, image: '🫓' },
+      { id: 'rx26', name: 'तंदूरी रोटी / बटर रोटी', price: 25, image: '🫓' }
+    ]
   }
 ];
 

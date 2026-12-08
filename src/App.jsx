@@ -222,7 +222,17 @@ export default function App() {
 
   // Real-time Firebase Realtime Database Sync (same Firebase RTDB as gharmita-in)
   useEffect(() => {
-    const unsubMesses = subscribeFirebaseCollection(DB_PATHS.MESSES, initialMesses, setMesses);
+    const unsubMesses = subscribeFirebaseCollection(DB_PATHS.MESSES, initialMesses, (cloudMesses) => {
+      const hasRelax = cloudMesses.some((m) => m.id === 'hotel-relax');
+      const relaxSeed = initialMesses.find((m) => m.id === 'hotel-relax');
+      if (!hasRelax && relaxSeed) {
+        const merged = [...cloudMesses, relaxSeed];
+        setMesses(merged);
+        saveFirebaseCollection(DB_PATHS.MESSES, merged);
+      } else {
+        setMesses(cloudMesses);
+      }
+    });
     const unsubOrders = subscribeFirebaseCollection(DB_PATHS.ORDERS, initialOrders, setOrders);
     const unsubSubs = subscribeFirebaseCollection(DB_PATHS.SUBS, initialSubscriptions, setSubscriptions);
     const unsubTickets = subscribeFirebaseCollection(DB_PATHS.TICKETS, [], setTickets);
