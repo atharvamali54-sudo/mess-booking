@@ -28,6 +28,84 @@ import confetti from 'canvas-confetti';
 import { initiateRazorpayPayment } from '../services/paymentService';
 import MapLocationPicker from './MapLocationPicker';
 
+const isDishNonVeg = (name = '') => {
+  const n = name.toLowerCase();
+  if (n.includes('वेज') || n.includes('veg ') || n.includes('पनीर') || n.includes('paneer')) {
+    return n.includes('चिकन') || n.includes('chicken') || n.includes('मटण') || n.includes('mutton');
+  }
+  return (
+    n.includes('चिकन') ||
+    n.includes('chicken') ||
+    n.includes('मटण') ||
+    n.includes('mutton') ||
+    n.includes('अंडा') ||
+    n.includes('egg') ||
+    n.includes('मासे') ||
+    n.includes('fish') ||
+    n.includes('non-veg') ||
+    n.includes('nonveg')
+  );
+};
+
+const getDishCategory = (name = '') => {
+  const n = name.toLowerCase();
+  if (
+    n.includes('नान') ||
+    n.includes('naan') ||
+    n.includes('रोटी') ||
+    n.includes('roti') ||
+    n.includes('चपाती') ||
+    n.includes('भाकरी') ||
+    n.includes('पराठा')
+  ) {
+    return 'Roti';
+  }
+  if (n.includes('बिर्याणी') || n.includes('biryani') || n.includes('राईस') || n.includes('rice')) {
+    return 'Biryani';
+  }
+  if (
+    n.includes('चिली') ||
+    n.includes('chilli') ||
+    n.includes('मंचुरियन') ||
+    n.includes('manchurian') ||
+    n.includes('टिक्का') ||
+    n.includes('tikka') ||
+    n.includes('कबाब') ||
+    n.includes('kabab') ||
+    n.includes('क्रिस्पी') ||
+    n.includes('crispy') ||
+    n.includes('लॉलीपॉप') ||
+    n.includes('lollipop') ||
+    n.includes('६५') ||
+    n.includes('65') ||
+    n.includes('तंदूरी हाफ') ||
+    n.includes('वडापाव') ||
+    n.includes('समोसा') ||
+    n.includes('पोहे')
+  ) {
+    return 'Starters';
+  }
+  return isDishNonVeg(name) ? 'Non-Veg' : 'Veg';
+};
+
+const VegNonVegBadge = ({ name }) => {
+  const nonVeg = isDishNonVeg(name);
+  return (
+    <span
+      title={nonVeg ? 'Non-Veg' : 'Pure Veg'}
+      className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-[3px] border shrink-0 bg-white ${
+        nonVeg ? 'border-rose-600' : 'border-emerald-600'
+      }`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${
+          nonVeg ? 'bg-rose-600' : 'bg-emerald-600'
+        }`}
+      />
+    </span>
+  );
+};
+
 export default function StudentView({
   messes,
   onPlaceOrder,
@@ -40,7 +118,10 @@ export default function StudentView({
   onAddToCart,
   onUpdateCartQty,
   onOpenCart,
-  currentUser
+  currentUser,
+  isLoading = false,
+  activeTab: controlledTab,
+  onChangeTab
 }) {
   const [selectedMess, setSelectedMess] = useState(null);
   const [filter, setFilter] = useState('all');
@@ -51,6 +132,8 @@ export default function StudentView({
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [menuMess, setMenuMess] = useState(null);
   const [menuSearch, setMenuSearch] = useState('');
+  const [menuCategory, setMenuCategory] = useState('All');
+  const [addedItemId, setAddedItemId] = useState(null);
   const [orderMode, setOrderMode] = useState('delivery'); // 'delivery' or 'pickup'
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [selectedItemName, setSelectedItemName] = useState('Full Lunch Thali');
@@ -76,7 +159,12 @@ export default function StudentView({
     address: ''
   });
   const [coords, setCoords] = useState(null);
-  const [activeTab, setActiveTab] = useState('browse'); // 'browse', 'pass'
+  const [internalTab, setInternalTab] = useState('browse'); // 'browse', 'pass'
+  const activeTab = controlledTab || internalTab;
+  const setActiveTab = (tab) => {
+    setInternalTab(tab);
+    onChangeTab?.(tab);
+  };
 
   // Filtered messes / shops (with Search & Favourites)
   const filteredMesses = messes.filter(m => {
@@ -495,6 +583,7 @@ export default function StudentView({
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
+              id="student-search-input"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -705,7 +794,25 @@ export default function StudentView({
             );
           })()}
 
-          {/* Cards Grid */}
+          {/* Shimmer Skeleton Loading Cards OR Real Cards Grid */}
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm p-4 space-y-3"
+                >
+                  <div className="h-40 rounded-xl skeleton-shimmer" />
+                  <div className="h-5 w-3/4 rounded-lg skeleton-shimmer" />
+                  <div className="h-3 w-1/2 rounded-lg skeleton-shimmer" />
+                  <div className="space-y-2 pt-2">
+                    <div className="h-10 rounded-xl skeleton-shimmer" />
+                    <div className="h-10 rounded-xl skeleton-shimmer" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredMesses.map(item => {
               const isMess = item.categoryType === 'mess';
@@ -858,6 +965,7 @@ export default function StudentView({
                                   className="bg-slate-50 hover:bg-orange-50/50 p-2 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2 transition"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
+                                    <VegNonVegBadge name={dish.name} />
                                     <span className="text-base shrink-0">{dish.image}</span>
                                     <div className="min-w-0">
                                       <div className="text-xs font-bold text-slate-800 line-clamp-1">{dish.name}</div>
@@ -888,11 +996,17 @@ export default function StudentView({
                                       ) : (
                                         <button
                                           type="button"
-                                          onClick={() => onAddToCart(item, dish)}
-                                          className="px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-800 transition whitespace-nowrap"
+                                          onClick={() => {
+                                            onAddToCart(item, dish);
+                                            setAddedItemId(dish.id);
+                                            setTimeout(() => setAddedItemId(null), 350);
+                                          }}
+                                          className={`px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-800 transition whitespace-nowrap ${
+                                            addedItemId === dish.id ? 'cart-pop bg-emerald-600' : ''
+                                          }`}
                                           title="कार्टमध्ये टाका"
                                         >
-                                          + Add
+                                          {addedItemId === dish.id ? '✓ Added' : '+ Add'}
                                         </button>
                                       )
                                     )}
@@ -963,6 +1077,7 @@ export default function StudentView({
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -1324,24 +1439,58 @@ export default function StudentView({
                   </div>
 
                   {menuMess.menuItems.length > 4 && (
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={menuSearch}
-                        onChange={(e) => setMenuSearch(e.target.value)}
-                        placeholder="मेनूमध्ये पदार्थ शोधा..."
-                        className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      />
+                    <div className="space-y-2">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={menuSearch}
+                          onChange={(e) => setMenuSearch(e.target.value)}
+                          placeholder="मेनूमध्ये पदार्थ शोधा..."
+                          className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                        />
+                      </div>
+
+                      {/* Category Tabs (Starters, Veg, Non-Veg, Biryani, Roti) */}
+                      {(() => {
+                        const availableCats = ['All', 'Starters', 'Veg', 'Non-Veg', 'Biryani', 'Roti'].filter(
+                          (c) => c === 'All' || menuMess.menuItems.some((d) => getDishCategory(d.name) === c)
+                        );
+                        if (availableCats.length <= 2) return null;
+                        return (
+                          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                            {availableCats.map((cat) => (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setMenuCategory(cat)}
+                                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition ${
+                                  menuCategory === cat
+                                    ? 'bg-orange-600 text-white shadow-xs'
+                                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                }`}
+                              >
+                                {cat === 'All' ? 'सर्व (All)' : cat}
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
 
                   <div className="grid grid-cols-1 gap-2">
                     {menuMess.menuItems
-                      .filter((d) => !menuSearch.trim() || d.name.toLowerCase().includes(menuSearch.trim().toLowerCase()))
+                      .filter((d) => {
+                        const matchSearch =
+                          !menuSearch.trim() || d.name.toLowerCase().includes(menuSearch.trim().toLowerCase());
+                        const matchCat = menuCategory === 'All' || getDishCategory(d.name) === menuCategory;
+                        return matchSearch && matchCat;
+                      })
                       .map(dish => (
                       <div key={dish.id} className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs gap-2">
                         <div className="flex items-center gap-2 min-w-0">
+                          <VegNonVegBadge name={dish.name} />
                           <span className="text-lg shrink-0">{dish.image || '🍽️'}</span>
                           <div className="min-w-0">
                             <span className="font-bold text-slate-800 block truncate">{dish.name}</span>
@@ -1419,9 +1568,9 @@ export default function StudentView({
         </div>
       )}
 
-      {/* Floating Bottom Cart Bar */}
+      {/* Floating Bottom Cart Bar (positioned above Mobile Bottom Nav) */}
       {cart.length > 0 && onOpenCart && (
-        <div className="fixed bottom-4 left-4 right-4 z-40 max-w-xl mx-auto">
+        <div className="fixed bottom-20 md:bottom-4 left-4 right-4 z-40 max-w-xl mx-auto cart-pop">
           <button
             type="button"
             onClick={onOpenCart}

@@ -16,7 +16,10 @@ import {
   X,
   ShoppingCart,
   LogOut,
-  Bell
+  Bell,
+  Home,
+  Search,
+  Ticket
 } from 'lucide-react';
 import StudentView from './components/StudentView';
 import MessOwnerDashboard from './components/MessOwnerDashboard';
@@ -54,6 +57,8 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [cartModalOpen, setCartModalOpen] = useState(false);
   const [ordersModalOpen, setOrdersModalOpen] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [studentTab, setStudentTab] = useState('browse');
   const [celebratedOrderIds, setCelebratedOrderIds] = useState([]);
   const [mealCelebrationOrder, setMealCelebrationOrder] = useState(null);
   
@@ -232,6 +237,7 @@ export default function App() {
       } else {
         setMesses(cloudMesses);
       }
+      setIsInitialLoading(false);
     });
     const unsubOrders = subscribeFirebaseCollection(DB_PATHS.ORDERS, initialOrders, setOrders);
     const unsubSubs = subscribeFirebaseCollection(DB_PATHS.SUBS, initialSubscriptions, setSubscriptions);
@@ -739,7 +745,7 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 ${role === 'student' ? 'pb-24 md:pb-6' : ''}`}>
         {role === 'student' ? (
           <StudentView 
             messes={messes}
@@ -754,6 +760,9 @@ export default function App() {
             onUpdateCartQty={handleUpdateCartQty}
             onOpenCart={() => setCartModalOpen(true)}
             currentUser={currentUser}
+            isLoading={isInitialLoading}
+            activeTab={studentTab}
+            onChangeTab={setStudentTab}
           />
         ) : role === 'admin' ? (
           <AdminDashboard
@@ -862,6 +871,85 @@ export default function App() {
             </button>
           </div>
         </div>
+      )}
+
+      {/* Fixed Mobile Bottom Navigation Bar (App-like experience for Customers) */}
+      {role === 'student' && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+          <button
+            type="button"
+            onClick={() => {
+              setStudentTab('browse');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold transition ${
+              studentTab === 'browse' ? 'text-orange-600 bg-orange-50' : 'text-slate-500'
+            }`}
+          >
+            <Home className="w-5 h-5" />
+            <span>Home</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStudentTab('browse');
+              setTimeout(() => {
+                const el = document.getElementById('student-search-input');
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  el.focus();
+                }
+              }, 80);
+            }}
+            className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold text-slate-500 hover:text-orange-600 transition"
+          >
+            <Search className="w-5 h-5" />
+            <span>Search</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCartModalOpen(true)}
+            className="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold text-slate-500 hover:text-orange-600 transition"
+          >
+            <ShoppingCart className="w-5 h-5" />
+            <span>Cart</span>
+            {cart.length > 0 && (
+              <span className="absolute top-0.5 right-1.5 w-4 h-4 rounded-full bg-orange-600 text-white text-[9px] font-black flex items-center justify-center">
+                {cart.reduce((s, i) => s + i.qty, 0)}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOrdersModalOpen(true)}
+            className="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold text-slate-500 hover:text-orange-600 transition"
+          >
+            <ShoppingBag className="w-5 h-5" />
+            <span>Orders</span>
+            {studentOrders.length > 0 && (
+              <span className="absolute top-0.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center">
+                {studentOrders.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStudentTab('pass');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold transition ${
+              studentTab === 'pass' ? 'text-orange-600 bg-orange-50' : 'text-slate-500'
+            }`}
+          >
+            <Ticket className="w-5 h-5" />
+            <span>Mess Pass</span>
+          </button>
+        </nav>
       )}
     </div>
   );

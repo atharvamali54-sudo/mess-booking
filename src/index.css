@@ -56,3 +56,35 @@
   display: inline-block;
   animation: scooterRide 1.2s ease-in-out infinite;
 }
+
+/* Shimmer Skeleton Loader & Smooth Cart Micro-Animations */
+@keyframes shimmerSlide {
+  0% {
+    background-position: -450px 0;
+  }
+  100% {
+    background-position: 450px 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 900px 100%;
+  animation: shimmerSlide 1.35s infinite linear;
+}
+
+@keyframes cartPop {
+  0% {
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.cart-pop {
+  animation: cartPop 0.28s ease-out;
+}
