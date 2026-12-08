@@ -50,14 +50,16 @@ export default function AdminDashboard({
     const categoryType = shop?.categoryType || 'mess';
     const isMess = categoryType === 'mess';
     const deliveryEarnings = order.deliveryFee || 0;
+    const platformFeeEarnings = Number(order.platformFee || 0);
     const itemCommission = !isMess ? Math.round((order.basePrice || 0) * 0.10) : 0;
-    const totalAdminFromOrder = itemCommission;
+    const totalAdminFromOrder = itemCommission + platformFeeEarnings;
     const ownerNetPayout = (order.totalAmount || 0) - totalAdminFromOrder;
 
     return {
       ...order,
       categoryType,
       deliveryEarnings,
+      platformFeeEarnings,
       itemCommission,
       totalAdminFromOrder,
       ownerNetPayout
@@ -84,8 +86,9 @@ export default function AdminDashboard({
   const listingCollected = paidShopsCount * 299;
   const listingPending = unpaidShopsCount * 299;
 
-  // Totals for the 4 revenue streams
+  // Totals for the revenue streams
   const totalDeliveryEarnings = orderRows.reduce((s, o) => s + o.deliveryEarnings, 0);
+  const totalPlatformFeeEarnings = orderRows.reduce((s, o) => s + (o.platformFeeEarnings || 0), 0);
   const totalItemCommission = orderRows.reduce((s, o) => s + o.itemCommission, 0);
   const referralBonusRevenue = subscriptions.reduce(
     (sum, sub) => sum + (sub.referralBonus !== undefined ? Number(sub.referralBonus) || 0 : 100),
@@ -94,6 +97,7 @@ export default function AdminDashboard({
 
   const grandTotalRevenue =
     totalItemCommission +
+    totalPlatformFeeEarnings +
     listingCollected +
     referralBonusRevenue;
 
@@ -141,12 +145,12 @@ export default function AdminDashboard({
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>२. 10% कमिशन (केक/बिर्याणी/स्नॅक्स)</span>
+            <span>२. 10% कमिशन + ₹3.5 Platform Fee</span>
             <Percent className="w-4 h-4 text-purple-600" />
           </div>
-          <div className="text-2xl font-black text-slate-900">₹{totalItemCommission}</div>
+          <div className="text-2xl font-black text-slate-900">₹{totalItemCommission + totalPlatformFeeEarnings}</div>
           <div className="text-[11px] text-purple-600 font-semibold">
-            नॉन-मेस ऑर्डर्सवरून १०%
+            10% कमिशन: ₹{totalItemCommission} • Platform Fee: ₹{totalPlatformFeeEarnings}
           </div>
         </div>
 

@@ -190,6 +190,12 @@ export default function YourOrdersModal({
                         <span>+₹{order.deliveryFee}</span>
                       </div>
                     )}
+                    {order.platformFee > 0 && (
+                      <div className="flex justify-between text-slate-500">
+                        <span>प्लॅटफॉर्म फी (Online):</span>
+                        <span>+₹{order.platformFee}</span>
+                      </div>
+                    )}
                     <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-100 flex items-center gap-1">
                       <MapPin className="w-3 h-3 text-orange-500 shrink-0" />
                       <span className="truncate">{order.address}</span>

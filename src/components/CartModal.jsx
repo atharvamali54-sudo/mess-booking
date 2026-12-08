@@ -45,7 +45,8 @@ export default function CartModal({
   const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
   const shop = cart[0]?.shop || null;
   const deliveryFee = orderMode === 'delivery' && cart.length > 0 ? (shop?.deliveryExtraCharge || 5) : 0;
-  const grandTotal = subtotal + deliveryFee;
+  const platformFee = paymentMethod === 'razorpay' && cart.length > 0 ? 3.5 : 0;
+  const grandTotal = subtotal + deliveryFee + platformFee;
 
   const handleCheckout = async (e) => {
     e.preventDefault();
@@ -88,6 +89,7 @@ export default function CartModal({
       mode: orderMode,
       basePrice: subtotal,
       deliveryFee: deliveryFee,
+      platformFee: platformFee,
       totalAmount: grandTotal,
       status: 'Pending',
       tokenNumber: `TK-${Math.floor(10 + Math.random() * 89)}`,
@@ -390,6 +392,12 @@ export default function CartModal({
                     {deliveryFee > 0 ? `+ ₹${deliveryFee}` : '₹0 (फ्री)'}
                   </span>
                 </div>
+                {platformFee > 0 && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>प्लॅटफॉर्म फी (Online Payment):</span>
+                    <span className="text-emerald-700 font-bold">+ ₹3.50</span>
+                  </div>
+                )}
                 <div className="border-t border-orange-200 pt-1.5 flex justify-between font-black text-sm text-slate-900">
                   <span>एकूण बिल (Grand Total):</span>
                   <span className="text-orange-700">₹{grandTotal}</span>

@@ -325,7 +325,8 @@ export default function MessOwnerDashboard({
           .filter((o) => o.status !== 'Cancelled')
           .reduce((s, o) => {
             const comm = !isMess ? Math.round((o.basePrice || 0) * 0.10) : 0;
-            return s + Math.max(0, (o.totalAmount || 0) - comm);
+            const pFee = Number(o.platformFee || 0);
+            return s + Math.max(0, (o.totalAmount || 0) - comm - pFee);
           }, 0);
         const settledList = payouts.filter((p) => p.messId === activeMess.id);
         const settledSum = settledList.reduce((s, p) => s + (Number(p.amount) || 0), 0);

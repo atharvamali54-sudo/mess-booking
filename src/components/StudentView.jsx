@@ -216,7 +216,8 @@ export default function StudentView({
     setPaymentError('');
     const basePrice = selectedItemPrice * orderQuantity;
     const deliveryExtra = orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0;
-    const totalAmount = basePrice + deliveryExtra;
+    const platformFee = paymentMethod === 'razorpay' ? 3.5 : 0;
+    const totalAmount = basePrice + deliveryExtra + platformFee;
     const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
     let paymentStatusText = 'Cash on Pickup / Delivery';
     let razorpayPaymentId = null;
@@ -255,6 +256,7 @@ export default function StudentView({
       mode: orderMode,
       basePrice: basePrice,
       deliveryFee: deliveryExtra,
+      platformFee: platformFee,
       totalAmount: totalAmount,
       status: 'Pending',
       tokenNumber: `TK-${Math.floor(10 + Math.random() * 89)}`,
@@ -1410,10 +1412,16 @@ export default function StudentView({
                     {orderMode === 'delivery' ? `+ ₹${orderMess.deliveryExtraCharge || 5}` : '₹0 (फ्री)'}
                   </span>
                 </div>
+                {paymentMethod === 'razorpay' && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>प्लॅटफॉर्म फी (Online Payment):</span>
+                    <span className="text-emerald-700 font-semibold">+ ₹3.50</span>
+                  </div>
+                )}
                 <div className="border-t border-orange-200 pt-1.5 flex justify-between font-bold text-sm text-slate-900">
                   <span>एकूण देय रक्कम (Total):</span>
                   <span className="text-orange-700">
-                    ₹{(selectedItemPrice * orderQuantity) + (orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0)}
+                    ₹{(selectedItemPrice * orderQuantity) + (orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0) + (paymentMethod === 'razorpay' ? 3.5 : 0)}
                   </span>
                 </div>
               </div>
@@ -1431,7 +1439,7 @@ export default function StudentView({
                 {isPaying
                   ? 'Razorpay उघडत आहे...'
                   : paymentMethod === 'razorpay'
-                  ? `Razorpay ने पेमेंट करा (₹${(selectedItemPrice * orderQuantity) + (orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0)})`
+                  ? `Razorpay ने पेमेंट करा (₹${(selectedItemPrice * orderQuantity) + (orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0) + 3.5})`
                   : `ऑर्डर कन्फर्म करा (₹${(selectedItemPrice * orderQuantity) + (orderMode === 'delivery' ? (orderMess.deliveryExtraCharge || 5) : 0)})`}
               </button>
             </div>
