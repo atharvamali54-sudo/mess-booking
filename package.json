@@ -12,6 +12,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
     "canvas-confetti": "^1.9.4",
+    "firebase": "^13.4.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.56.0",
     "peerjs": "^1.5.5",

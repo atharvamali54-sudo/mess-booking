@@ -26,28 +26,26 @@ import LoginPage from './components/LoginPage';
 import AdminDashboard from './components/AdminDashboard';
 import { initialMesses, initialOrders, initialSubscriptions } from './data/mockData';
 import {
-  STORAGE_KEYS,
-  loadLocalState,
-  saveLocalState,
-  subscribeLocalSync,
-  pushOrderToCloud,
-  updateOrderStatusInCloud,
-  getSupabaseClient
+  DB_PATHS,
+  subscribeFirebaseCollection,
+  saveFirebaseCollection,
+  subscribeUserPrefs,
+  saveUserPrefs,
+  loadSessionUser,
+  saveSessionUser
 } from './services/dbService';
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState(() => loadLocalState('mess_booking_user_v1', null));
+  const [currentUser, setCurrentUser] = useState(() => loadSessionUser());
   const role = currentUser?.role || 'student';
-  const [messes, setMesses] = useState(() => loadLocalState(STORAGE_KEYS.MESSES, initialMesses));
-  const [orders, setOrders] = useState(() => loadLocalState(STORAGE_KEYS.ORDERS, initialOrders));
-  const [subscriptions, setSubscriptions] = useState(() => loadLocalState(STORAGE_KEYS.SUBS, initialSubscriptions));
-  const [favourites, setFavourites] = useState(() => loadLocalState(STORAGE_KEYS.FAVOURITES, []));
+  const [messes, setMesses] = useState(initialMesses);
+  const [orders, setOrders] = useState(initialOrders);
+  const [subscriptions, setSubscriptions] = useState(initialSubscriptions);
+  const [favourites, setFavourites] = useState([]);
   const [cart, setCart] = useState([]);
   const [cartModalOpen, setCartModalOpen] = useState(false);
   const [ordersModalOpen, setOrdersModalOpen] = useState(false);
-  const [celebratedOrderIds, setCelebratedOrderIds] = useState(() =>
-    loadLocalState('mess_booking_celebrated_orders_v1', [])
-  );
+  const [celebratedOrderIds, setCelebratedOrderIds] = useState([]);
   const [mealCelebrationOrder, setMealCelebrationOrder] = useState(null);
   
   // PWA Install Prompt State
@@ -213,61 +211,37 @@ export default function App() {
     setDeferredPrompt(null);
   };
 
-  // Real-time Cross-Tab Sync + Cloud Supabase Realtime (if configured)
+  // Real-time Firebase Realtime Database Sync (same Firebase RTDB as gharmita-in)
   useEffect(() => {
-    const unsubscribe = subscribeLocalSync(({ type, payload }) => {
-      if (type === 'ORDERS_UPDATED') setOrders(payload);
-      if (type === 'MESSES_UPDATED') setMesses(payload);
-      if (type === 'SUBS_UPDATED') setSubscriptions(payload);
-    });
-
-    const supabase = getSupabaseClient();
-    let supaChannel = null;
-    if (supabase) {
-      supaChannel = supabase
-        .channel('orders-realtime')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async () => {
-          const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
-          if (data && data.length > 0) {
-            const mapped = data.map((r) => ({
-              id: r.id,
-              studentName: r.student_name,
-              studentPhone: r.student_phone,
-              messId: r.mess_id,
-              messName: r.mess_name,
-              mealType: r.meal_type,
-              quantity: r.quantity,
-              mode: r.mode,
-              basePrice: r.base_price,
-              deliveryFee: r.delivery_fee,
-              totalAmount: r.total_amount,
-              status: r.status,
-              tokenNumber: r.token_number,
-              address: r.address,
-              orderTime: r.order_time,
-              paymentStatus: r.payment_status
-            }));
-            setOrders(mapped);
-            saveLocalState(STORAGE_KEYS.ORDERS, mapped);
-          }
-        })
-        .subscribe();
-    }
+    const unsubMesses = subscribeFirebaseCollection(DB_PATHS.MESSES, initialMesses, setMesses);
+    const unsubOrders = subscribeFirebaseCollection(DB_PATHS.ORDERS, initialOrders, setOrders);
+    const unsubSubs = subscribeFirebaseCollection(DB_PATHS.SUBS, initialSubscriptions, setSubscriptions);
 
     return () => {
-      unsubscribe();
-      if (supaChannel && supabase) {
-        supabase.removeChannel(supaChannel);
-      }
+      unsubMesses();
+      unsubOrders();
+      unsubSubs();
     };
   }, []);
 
-  // Place a new order (persists locally + BroadcastChannel + Cloud Supabase)
+  // Real-time per-user preferences (favourites & celebrated orders) in Firebase RTDB
+  useEffect(() => {
+    if (!currentUser?.phone) {
+      setFavourites([]);
+      setCelebratedOrderIds([]);
+      return;
+    }
+    return subscribeUserPrefs(currentUser.phone, (prefs) => {
+      setFavourites(prefs.favourites || []);
+      setCelebratedOrderIds(prefs.celebratedOrderIds || []);
+    });
+  }, [currentUser?.phone]);
+
+  // Place a new order (writes to Firebase RTDB so all devices see it live)
   const handlePlaceOrder = (newOrder) => {
     const updated = [newOrder, ...orders];
     setOrders(updated);
-    saveLocalState(STORAGE_KEYS.ORDERS, updated, 'ORDERS_UPDATED');
-    pushOrderToCloud(newOrder);
+    saveFirebaseCollection(DB_PATHS.ORDERS, updated);
     setOrdersModalOpen(true);
   };
 
@@ -277,8 +251,7 @@ export default function App() {
       o.id === orderId ? { ...o, status: newStatus, otpRequested: newStatus === 'Delivered' ? false : o.otpRequested } : o
     );
     setOrders(updated);
-    saveLocalState(STORAGE_KEYS.ORDERS, updated, 'ORDERS_UPDATED');
-    updateOrderStatusInCloud(orderId, newStatus);
+    saveFirebaseCollection(DB_PATHS.ORDERS, updated);
   };
 
   // Trigger / send 4-digit Delivery OTP to Customer when Delivery Man clicks "Delivered"
@@ -291,7 +264,7 @@ export default function App() {
       return { ...o, deliveryOtp: otp, otpRequested: true };
     });
     setOrders(updated);
-    saveLocalState(STORAGE_KEYS.ORDERS, updated, 'ORDERS_UPDATED');
+    saveFirebaseCollection(DB_PATHS.ORDERS, updated);
     return generatedOtp;
   };
 
@@ -299,7 +272,7 @@ export default function App() {
   const handleUpdateMenu = (messId, updatedMess) => {
     const updated = messes.map(m => m.id === messId ? updatedMess : m);
     setMesses(updated);
-    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
+    saveFirebaseCollection(DB_PATHS.MESSES, updated);
   };
 
   // Skip meal (Student action)
@@ -315,7 +288,7 @@ export default function App() {
       return s;
     });
     setSubscriptions(updated);
-    saveLocalState(STORAGE_KEYS.SUBS, updated, 'SUBS_UPDATED');
+    saveFirebaseCollection(DB_PATHS.SUBS, updated);
     alert('तुमची सुट्टी नोंदवली गेली आहे! हे जेवण वाया जाणार नाही आणि पुढे वाढवले जाईल.');
   };
 
@@ -325,7 +298,7 @@ export default function App() {
       ? favourites.filter((id) => id !== messId)
       : [...favourites, messId];
     setFavourites(updated);
-    saveLocalState(STORAGE_KEYS.FAVOURITES, updated);
+    saveUserPrefs(currentUser?.phone, { favourites: updated, celebratedOrderIds });
   };
 
   // Multi-Item Cart Handlers
@@ -360,7 +333,7 @@ export default function App() {
   const handleRegisterMess = (newMess) => {
     const updated = [newMess, ...messes];
     setMesses(updated);
-    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
+    saveFirebaseCollection(DB_PATHS.MESSES, updated);
   };
 
   // Admin: Add or Edit Shop (Photo, Details, Full Menu)
@@ -369,7 +342,7 @@ export default function App() {
       ? messes.map((m) => (m.id === savedShop.id ? savedShop : m))
       : [savedShop, ...messes];
     setMesses(updated);
-    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
+    saveFirebaseCollection(DB_PATHS.MESSES, updated);
   };
 
   // Admin: Toggle ₹299 Monthly Listing Fee Paid / Unpaid
@@ -378,7 +351,7 @@ export default function App() {
       m.id === messId ? { ...m, listingPaid: m.listingPaid === false } : m
     );
     setMesses(updated);
-    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
+    saveFirebaseCollection(DB_PATHS.MESSES, updated);
   };
 
   // Submit a Customer Review & Rating
@@ -404,25 +377,25 @@ export default function App() {
       };
     });
     setMesses(updatedMesses);
-    saveLocalState(STORAGE_KEYS.MESSES, updatedMesses, 'MESSES_UPDATED');
+    saveFirebaseCollection(DB_PATHS.MESSES, updatedMesses);
 
     const updatedOrders = orders.map((o) =>
       o.id === orderId ? { ...o, reviewed: true, userRating: rating } : o
     );
     setOrders(updatedOrders);
-    saveLocalState(STORAGE_KEYS.ORDERS, updatedOrders, 'ORDERS_UPDATED');
+    saveFirebaseCollection(DB_PATHS.ORDERS, updatedOrders);
   };
 
   const handleLogin = (userObj) => {
     setCurrentUser(userObj);
     setCart([]);
-    saveLocalState('mess_booking_user_v1', userObj);
+    saveSessionUser(userObj);
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
     setCart([]);
-    saveLocalState('mess_booking_user_v1', null);
+    saveSessionUser(null);
     setOrdersModalOpen(false);
     setCartModalOpen(false);
   };
@@ -444,7 +417,7 @@ export default function App() {
       setMealCelebrationOrder(newlyDelivered);
       const nextCelebrated = [...celebratedOrderIds, newlyDelivered.id];
       setCelebratedOrderIds(nextCelebrated);
-      saveLocalState('mess_booking_celebrated_orders_v1', nextCelebrated);
+      saveUserPrefs(currentUser?.phone, { favourites, celebratedOrderIds: nextCelebrated });
       try {
         confetti({
           particleCount: 110,

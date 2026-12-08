@@ -1,4 +1,10 @@
-const DEFAULT_PAYMENT_API = import.meta.env.VITE_PAYMENT_API_URL || 'http://localhost:5000';
+// Same Razorpay Backend pattern as atharvamali54-sudo/gharmita-in (worker.js):
+// Uses VITE_PAYMENT_API_URL if set, localhost:5000 when running locally, or direct Razorpay Checkout on GitHub Pages.
+const DEFAULT_PAYMENT_API =
+  import.meta.env.VITE_PAYMENT_API_URL ||
+  (typeof window !== 'undefined' && window.location.hostname === 'localhost'
+    ? 'http://localhost:5000'
+    : '');
 const PUBLIC_RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_live_TfQXrLjDz1z9nO';
 
 export const loadRazorpayScript = () => {
@@ -38,29 +44,31 @@ export const initiateRazorpayPayment = async ({
   let keyId = PUBLIC_RAZORPAY_KEY_ID;
   let serverOrder = null;
 
-  // Try optional backend for order_id + server verification
-  try {
-    const cfgRes = await fetch(`${baseUrl}/api/config`);
-    if (cfgRes.ok) {
-      const cfg = await cfgRes.json();
-      if (cfg.key_id) keyId = cfg.key_id;
-    }
+  // Try optional backend for order_id + server verification (same as SpeedyHome / gharmita-in)
+  if (baseUrl) {
+    try {
+      const cfgRes = await fetch(`${baseUrl}/api/config`);
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        if (cfg.key_id) keyId = cfg.key_id;
+      }
 
-    const orderRes = await fetch(`${baseUrl}/api/create-order`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        amount: amountInRupees,
-        receipt: receiptId,
-        notes: { description, customerName }
-      })
-    });
+      const orderRes = await fetch(`${baseUrl}/api/create-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: amountInRupees,
+          receipt: receiptId,
+          notes: { description, customerName }
+        })
+      });
 
-    if (orderRes.ok) {
-      serverOrder = await orderRes.json();
+      if (orderRes.ok) {
+        serverOrder = await orderRes.json();
+      }
+    } catch {
+      // Backend not running locally; proceed with direct Razorpay Checkout (same as SpeedyHome)
     }
-  } catch {
-    // Backend not running locally; proceed with direct Razorpay Checkout (same as SpeedyHome)
   }
 
   const amountInPaise = serverOrder?.amount || Math.round(Number(amountInRupees) * 100);
@@ -99,7 +107,7 @@ export const initiateRazorpayPayment = async ({
       },
       handler: async (response) => {
         // Verify signature if serverOrder was created
-        if (serverOrder?.order_id && response.razorpay_signature) {
+        if (baseUrl && serverOrder?.order_id && response.razorpay_signature) {
           try {
             const verifyRes = await fetch(`${baseUrl}/api/verify-payment`, {
               method: 'POST',

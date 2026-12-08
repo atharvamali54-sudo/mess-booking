@@ -1,110 +1,126 @@
-import { createClient } from '@supabase/supabase-js';
+import { initializeApp, getApps } from 'firebase/app';
+import { getDatabase, ref, onValue, set } from 'firebase/database';
 
-const STORAGE_KEYS = {
-  ORDERS: 'mess_booking_orders_v1',
-  MESSES: 'mess_booking_messes_v1',
-  SUBS: 'mess_booking_subs_v1',
-  FAVOURITES: 'mess_booking_favs_v1',
-  SUPABASE_CFG: 'mess_booking_supabase_cfg_v1'
+// Same Firebase Realtime Database project used in atharvamali54-sudo/gharmita-in
+const firebaseConfig = {
+  apiKey: 'AIzaSyD7Y-2un6pfAY8rafRsAzMre-OvNBAkosU',
+  authDomain: 'gharkam-6c879.firebaseapp.com',
+  databaseURL: 'https://gharkam-6c879-default-rtdb.firebaseio.com',
+  projectId: 'gharkam-6c879',
+  storageBucket: 'gharkam-6c879.firebasestorage.app',
+  messagingSenderId: '706729205935',
+  appId: '1:706729205935:web:598569d60ad414765e345a'
 };
 
-// BroadcastChannel for instant real-time sync across tabs
-const channel = typeof BroadcastChannel !== 'undefined'
-  ? new BroadcastChannel('mess-booking-realtime-sync')
-  : null;
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+export const database = getDatabase(app);
 
-export const getSupabaseConfig = () => {
-  const envUrl = import.meta.env.VITE_SUPABASE_URL;
-  const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (envUrl && envKey) return { url: envUrl, anonKey: envKey };
+// Stored under `settings/messBooking/*` (allowed by gharmita-in database.rules.json)
+export const DB_PATHS = {
+  MESSES: 'settings/messBooking/messes',
+  ORDERS: 'settings/messBooking/orders',
+  SUBS: 'settings/messBooking/subscriptions',
+  USER_PREFS: 'settings/messBooking/userPrefs'
+};
 
+const normalizeArray = (val) => {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.filter(Boolean);
+  return Object.values(val).filter(Boolean);
+};
+
+// Firebase Realtime subscription (seeds fallbackData once if node is empty)
+export const subscribeFirebaseCollection = (path, fallbackData, onData) => {
+  const nodeRef = ref(database, path);
+  const unsubscribe = onValue(
+    nodeRef,
+    (snapshot) => {
+      if (snapshot.exists()) {
+        const list = normalizeArray(snapshot.val());
+        onData(list);
+      } else if (Array.isArray(fallbackData) && fallbackData.length > 0) {
+        set(nodeRef, fallbackData).catch((err) =>
+          console.error('[Firebase seed error]:', path, err)
+        );
+        onData(fallbackData);
+      } else {
+        onData([]);
+      }
+    },
+    (err) => {
+      console.error('[Firebase onValue error]:', path, err);
+    }
+  );
+  return unsubscribe;
+};
+
+// Save array to Firebase Realtime Database
+export const saveFirebaseCollection = async (path, dataArray) => {
   try {
-    const saved = localStorage.getItem(STORAGE_KEYS.SUPABASE_CFG);
-    return saved ? JSON.parse(saved) : null;
+    await set(ref(database, path), dataArray);
+    return true;
+  } catch (err) {
+    console.error('[Firebase set error]:', path, err);
+    return false;
+  }
+};
+
+// Per-user preferences (favourites & celebratedOrderIds) stored in Firebase RTDB
+export const subscribeUserPrefs = (phone, onData) => {
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  if (!cleanPhone) {
+    onData({ favourites: [], celebratedOrderIds: [] });
+    return () => {};
+  }
+  const prefsRef = ref(database, `${DB_PATHS.USER_PREFS}/${cleanPhone}`);
+  return onValue(prefsRef, (snapshot) => {
+    if (snapshot.exists()) {
+      const data = snapshot.val() || {};
+      onData({
+        favourites: normalizeArray(data.favourites),
+        celebratedOrderIds: normalizeArray(data.celebratedOrderIds)
+      });
+    } else {
+      onData({ favourites: [], celebratedOrderIds: [] });
+    }
+  });
+};
+
+export const saveUserPrefs = async (phone, prefs) => {
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  if (!cleanPhone) return false;
+  try {
+    await set(ref(database, `${DB_PATHS.USER_PREFS}/${cleanPhone}`), {
+      favourites: prefs.favourites || [],
+      celebratedOrderIds: prefs.celebratedOrderIds || []
+    });
+    return true;
+  } catch (err) {
+    console.error('[Firebase userPrefs error]:', err);
+    return false;
+  }
+};
+
+// Session-only login persistence (does NOT use localStorage)
+const SESSION_USER_KEY = 'mess_booking_session_user_v1';
+
+export const loadSessionUser = () => {
+  try {
+    const raw = sessionStorage.getItem(SESSION_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 };
 
-export const getSupabaseClient = () => {
-  const cfg = getSupabaseConfig();
-  if (!cfg?.url || !cfg?.anonKey) return null;
+export const saveSessionUser = (userObj) => {
   try {
-    return createClient(cfg.url, cfg.anonKey);
-  } catch {
-    return null;
-  }
-};
-
-export const loadLocalState = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-export const saveLocalState = (key, data, eventType) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-    if (channel && eventType) {
-      channel.postMessage({ type: eventType, payload: data });
+    if (userObj) {
+      sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(userObj));
+    } else {
+      sessionStorage.removeItem(SESSION_USER_KEY);
     }
   } catch {
-    // ignore storage quota errors
+    // ignore
   }
 };
-
-export const subscribeLocalSync = (onSync) => {
-  if (!channel) return () => {};
-  const handler = (event) => {
-    if (event?.data?.type) {
-      onSync(event.data);
-    }
-  };
-  channel.addEventListener('message', handler);
-  return () => channel.removeEventListener('message', handler);
-};
-
-// Cloud Supabase helpers (used automatically when Supabase URL & Key are configured)
-export const pushOrderToCloud = async (order) => {
-  const supabase = getSupabaseClient();
-  if (!supabase) return false;
-  try {
-    await supabase.from('orders').upsert([{
-      id: order.id,
-      student_name: order.studentName,
-      student_phone: order.studentPhone,
-      mess_id: order.messId,
-      mess_name: order.messName,
-      meal_type: order.mealType,
-      quantity: order.quantity,
-      mode: order.mode,
-      base_price: order.basePrice,
-      delivery_fee: order.deliveryFee,
-      total_amount: order.totalAmount,
-      status: order.status,
-      token_number: order.tokenNumber,
-      address: order.address,
-      order_time: order.orderTime,
-      payment_status: order.paymentStatus
-    }]);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export const updateOrderStatusInCloud = async (orderId, status) => {
-  const supabase = getSupabaseClient();
-  if (!supabase) return false;
-  try {
-    await supabase.from('orders').update({ status }).eq('id', orderId);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export { STORAGE_KEYS };
