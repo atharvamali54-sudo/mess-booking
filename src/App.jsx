@@ -696,20 +696,20 @@ export default function App() {
 
       {/* Top Navigation Bar (Swiggy / Zomato App Header) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-3">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/25">
-              <UtensilsCrossed className="w-6 h-6" />
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/25">
+              <UtensilsCrossed className="w-7 h-7" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-black text-lg sm:text-xl text-slate-900 tracking-tight">मेस बुकिंग</span>
-                <span className="bg-orange-100 text-orange-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+                <span className="font-black text-xl sm:text-2xl text-slate-900 tracking-tight">मेस बुकिंग</span>
+                <span className="bg-orange-100 text-orange-700 text-xs font-extrabold px-2.5 py-0.5 rounded-full">
                   Mess & Food
                 </span>
               </div>
-              <p className="text-xs text-slate-500 font-semibold flex items-center gap-1">
+              <p className="text-xs sm:text-sm text-slate-500 font-semibold flex items-center gap-1">
                 <span>📍 कॅम्पस & हॉस्टेल फूड डिलिव्हरी</span>
               </p>
             </div>
@@ -944,20 +944,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Fixed Mobile Bottom Navigation Bar (Swiggy / Zomato App-style Bar) */}
+      {/* Fixed Mobile Bottom Navigation Bar (Large Swiggy / Zomato App-style Bar) */}
       {role === 'student' && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t-2 border-slate-200 px-2 pt-2.5 pb-safe flex items-center justify-around shadow-[0_-8px_24px_rgba(0,0,0,0.10)]">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t-2 border-slate-200 px-3 pt-3 pb-safe flex items-center justify-around shadow-[0_-10px_28px_rgba(0,0,0,0.12)]">
           <button
             type="button"
             onClick={() => {
               setStudentTab('browse');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold transition ${
-              studentTab === 'browse' ? 'text-orange-600 bg-orange-50 scale-105' : 'text-slate-600'
+            className={`flex flex-col items-center gap-1 px-4 py-2 rounded-2xl text-sm font-black transition ${
+              studentTab === 'browse' ? 'text-orange-600 bg-orange-50 scale-105 shadow-xs' : 'text-slate-600'
             }`}
           >
-            <Home className="w-6 h-6" />
+            <Home className="w-7 h-7" />
             <span>Home</span>
           </button>
 
@@ -973,21 +973,21 @@ export default function App() {
                 }
               }, 80);
             }}
-            className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold text-slate-600 hover:text-orange-600 transition"
+            className="flex flex-col items-center gap-1 px-4 py-2.5 rounded-2xl text-sm sm:text-base font-black text-slate-700 hover:text-orange-600 transition"
           >
-            <Search className="w-6 h-6" />
+            <Search className="w-8 h-8" />
             <span>Search</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCartModalOpen(true)}
-            className="relative flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold text-slate-600 hover:text-orange-600 transition"
+            className="relative flex flex-col items-center gap-1 px-4 py-2.5 rounded-2xl text-sm sm:text-base font-black text-slate-700 hover:text-orange-600 transition"
           >
-            <ShoppingCart className="w-6 h-6" />
+            <ShoppingCart className="w-8 h-8" />
             <span>Cart</span>
             {cart.length > 0 && (
-              <span className="absolute top-0 right-1 min-w-5 h-5 px-1 rounded-full bg-orange-600 text-white text-[10px] font-black flex items-center justify-center shadow">
+              <span className="absolute top-0.5 right-2 min-w-6 h-6 px-1.5 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center shadow">
                 {cart.reduce((s, i) => s + i.qty, 0)}
               </span>
             )}
@@ -996,12 +996,12 @@ export default function App() {
           <button
             type="button"
             onClick={() => setOrdersModalOpen(true)}
-            className="relative flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold text-slate-600 hover:text-orange-600 transition"
+            className="relative flex flex-col items-center gap-1 px-4 py-2.5 rounded-2xl text-sm sm:text-base font-black text-slate-700 hover:text-orange-600 transition"
           >
-            <ShoppingBag className="w-6 h-6" />
+            <ShoppingBag className="w-8 h-8" />
             <span>Orders</span>
             {studentOrders.length > 0 && (
-              <span className="absolute top-0 right-1 min-w-5 h-5 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center shadow">
+              <span className="absolute top-0.5 right-2 min-w-6 h-6 px-1.5 rounded-full bg-emerald-600 text-white text-xs font-black flex items-center justify-center shadow">
                 {studentOrders.length}
               </span>
             )}
@@ -1013,11 +1013,11 @@ export default function App() {
               setStudentTab('pass');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold transition ${
-              studentTab === 'pass' ? 'text-orange-600 bg-orange-50 scale-105' : 'text-slate-600'
+            className={`flex flex-col items-center gap-1 px-4 py-2.5 rounded-2xl text-sm sm:text-base font-black transition ${
+              studentTab === 'pass' ? 'text-orange-600 bg-orange-50 scale-105 shadow-xs' : 'text-slate-700'
             }`}
           >
-            <Ticket className="w-6 h-6" />
+            <Ticket className="w-8 h-8" />
             <span>Pass</span>
           </button>
         </nav>

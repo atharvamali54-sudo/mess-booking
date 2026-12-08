@@ -672,13 +672,13 @@ export default function StudentView({
           {/* Swiggy / Zomato Style 3D Category Circles + Price Range Bar */}
           <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-black text-slate-900">
+              <span className="text-sm sm:text-base font-black text-slate-900">
                 🍽️ आज काय खायचं? (Categories)
               </span>
-              <span className="text-[11px] font-bold text-orange-600">स्वाईप करा →</span>
+              <span className="text-xs font-bold text-orange-600">स्वाईप करा →</span>
             </div>
 
-            <div className="flex items-center gap-3 overflow-x-auto pb-1.5">
+            <div className="flex items-center gap-4 overflow-x-auto pb-2">
               {[
                 { id: 'all', icon: '🍱', label: 'सर्व' },
                 { id: 'favourites', icon: '❤️', label: `आवडत्या (${favourites.length})` },
@@ -698,10 +698,10 @@ export default function StudentView({
                       setFilter(cat.id);
                       if (cat.id === 'under80') setPriceMax(80);
                     }}
-                    className="flex flex-col items-center gap-1.5 shrink-0 group"
+                    className="flex flex-col items-center gap-2 shrink-0 group"
                   >
                     <div
-                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl pill-3d transition-all ${
+                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl pill-3d transition-all ${
                         active
                           ? 'bg-gradient-to-br from-orange-500 to-amber-500 text-white ring-4 ring-orange-200 scale-105'
                           : 'bg-slate-50 border border-slate-200 group-hover:bg-orange-50'
@@ -710,7 +710,7 @@ export default function StudentView({
                       <span className={active ? 'float-3d-icon' : ''}>{cat.icon}</span>
                     </div>
                     <span
-                      className={`text-xs font-extrabold whitespace-nowrap ${
+                      className={`text-xs sm:text-sm font-extrabold whitespace-nowrap ${
                         active ? 'text-orange-600' : 'text-slate-700'
                       }`}
                     >
@@ -859,7 +859,7 @@ export default function StudentView({
               ))}
             </div>
           ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
             {filteredMesses.map(item => {
               const isMess = item.categoryType === 'mess';
               const isSnacks = item.categoryType === 'snacks';
@@ -869,11 +869,11 @@ export default function StudentView({
               return (
                 <div 
                   key={item.id} 
-                  className="bg-white rounded-3xl overflow-hidden border border-slate-200 card-3d-hover flex flex-col justify-between"
+                  className="bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200 card-3d-hover flex flex-col justify-between"
                 >
                   <div>
-                    {/* Image Header */}
-                    <div className="relative h-48 overflow-hidden bg-slate-100">
+                    {/* Image Header (Crisp & Well-Proportioned Food Photo) */}
+                    <div className="relative h-40 sm:h-52 overflow-hidden bg-slate-100">
                       <img 
                         src={item.image} 
                         alt={item.name}
@@ -881,7 +881,7 @@ export default function StudentView({
                           e.currentTarget.onerror = null;
                           e.currentTarget.src = 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=600&auto=format&fit=crop&q=80';
                         }}
-                        className="w-full h-full object-cover transition-transform duration-300 hover:scale-105" 
+                        className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-105" 
                       />
                       <div className="absolute top-3 left-3 flex gap-2">
                         <span className={`px-2.5 py-1 rounded-full text-xs font-bold text-white shadow-md ${
@@ -1618,9 +1618,9 @@ export default function StudentView({
         </div>
       )}
 
-      {/* Floating Bottom Cart Bar (positioned cleanly above Mobile Bottom Nav) */}
+      {/* Floating Bottom Cart Bar (positioned cleanly above larger Mobile Bottom Nav) */}
       {cart.length > 0 && onOpenCart && (
-        <div className="fixed bottom-24 lg:bottom-5 left-3 right-3 z-40 max-w-xl mx-auto cart-pop">
+        <div className="fixed bottom-28 lg:bottom-5 left-3 right-3 z-40 max-w-xl mx-auto cart-pop">
           <button
             type="button"
             onClick={onOpenCart}
