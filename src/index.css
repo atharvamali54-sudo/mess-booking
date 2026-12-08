@@ -88,3 +88,42 @@
 .cart-pop {
   animation: cartPop 0.28s ease-out;
 }
+
+/* Swiggy / Zomato / Domino's 3D Animated Cards & Interactive Elements */
+.card-3d-hover {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
+}
+
+.card-3d-hover:hover {
+  transform: translateY(-5px) scale(1.01);
+  box-shadow: 0 20px 34px -12px rgba(234, 88, 12, 0.22), 0 8px 16px -6px rgba(15, 23, 42, 0.10);
+}
+
+.pill-3d {
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.14);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pill-3d:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.14);
+}
+
+@keyframes floatBadge3D {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+.float-3d-icon {
+  display: inline-block;
+  animation: floatBadge3D 3s ease-in-out infinite;
+}
+
+.pb-safe {
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}

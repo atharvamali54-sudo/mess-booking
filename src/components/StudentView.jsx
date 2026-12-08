@@ -669,77 +669,56 @@ export default function StudentView({
             )}
           </div>
 
-          {/* Filters Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-semibold text-slate-500">फिल्टर:</span>
-              <button 
-                onClick={() => setFilter('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'all' ? 'bg-orange-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                🍱 सर्व (All)
-              </button>
-              <button 
-                onClick={() => setFilter('favourites')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'favourites' ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
-                }`}
-              >
-                ❤️ आवडत्या ({favourites.length})
-              </button>
-              <button 
-                onClick={() => setFilter('veg')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'veg' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                }`}
-              >
-                🌱 शाकाहारी (Veg)
-              </button>
-              <button 
-                onClick={() => setFilter('nonveg')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'nonveg' ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
-                }`}
-              >
-                🍗 मांसाहारी (Non-Veg)
-              </button>
-              <button 
-                onClick={() => setFilter('snacks')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'snacks' ? 'bg-amber-600 text-white shadow-sm' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
-                }`}
-              >
-                ☕ स्नॅक्स (Snacks Shops)
-              </button>
-              <button 
-                onClick={() => setFilter('biryani')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'biryani' ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200'
-                }`}
-              >
-                🍲 बिर्याणी (Biryani)
-              </button>
-              <button 
-                onClick={() => setFilter('cake')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'cake' ? 'bg-pink-600 text-white shadow-sm' : 'bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200'
-                }`}
-              >
-                🎂 केक (Cake & Bakery)
-              </button>
-              <button 
-                onClick={() => {
-                  setFilter('under80');
-                  setPriceMax(80);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                  filter === 'under80' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                💰 ₹80 बजेट
-              </button>
+          {/* Swiggy / Zomato Style 3D Category Circles + Price Range Bar */}
+          <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs sm:text-sm font-black text-slate-900">
+                🍽️ आज काय खायचं? (Categories)
+              </span>
+              <span className="text-[11px] font-bold text-orange-600">स्वाईप करा →</span>
+            </div>
+
+            <div className="flex items-center gap-3 overflow-x-auto pb-1.5">
+              {[
+                { id: 'all', icon: '🍱', label: 'सर्व' },
+                { id: 'favourites', icon: '❤️', label: `आवडत्या (${favourites.length})` },
+                { id: 'veg', icon: '🌱', label: 'Pure Veg' },
+                { id: 'nonveg', icon: '🍗', label: 'Non-Veg' },
+                { id: 'snacks', icon: '🍔', label: 'स्नॅक्स' },
+                { id: 'biryani', icon: '🍲', label: 'बिर्याणी' },
+                { id: 'cake', icon: '🎂', label: 'केक' },
+                { id: 'under80', icon: '💰', label: '₹80 बजेट' }
+              ].map((cat) => {
+                const active = filter === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setFilter(cat.id);
+                      if (cat.id === 'under80') setPriceMax(80);
+                    }}
+                    className="flex flex-col items-center gap-1.5 shrink-0 group"
+                  >
+                    <div
+                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl pill-3d transition-all ${
+                        active
+                          ? 'bg-gradient-to-br from-orange-500 to-amber-500 text-white ring-4 ring-orange-200 scale-105'
+                          : 'bg-slate-50 border border-slate-200 group-hover:bg-orange-50'
+                      }`}
+                    >
+                      <span className={active ? 'float-3d-icon' : ''}>{cat.icon}</span>
+                    </div>
+                    <span
+                      className={`text-xs font-extrabold whitespace-nowrap ${
+                        active ? 'text-orange-600' : 'text-slate-700'
+                      }`}
+                    >
+                      {cat.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Dedicated Price Range Selector */}
@@ -880,7 +859,7 @@ export default function StudentView({
               ))}
             </div>
           ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
             {filteredMesses.map(item => {
               const isMess = item.categoryType === 'mess';
               const isSnacks = item.categoryType === 'snacks';
@@ -890,14 +869,18 @@ export default function StudentView({
               return (
                 <div 
                   key={item.id} 
-                  className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                  className="bg-white rounded-3xl overflow-hidden border border-slate-200 card-3d-hover flex flex-col justify-between"
                 >
                   <div>
                     {/* Image Header */}
-                    <div className="relative h-44 overflow-hidden bg-slate-100">
+                    <div className="relative h-48 overflow-hidden bg-slate-100">
                       <img 
                         src={item.image} 
                         alt={item.name}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=600&auto=format&fit=crop&q=80';
+                        }}
                         className="w-full h-full object-cover transition-transform duration-300 hover:scale-105" 
                       />
                       <div className="absolute top-3 left-3 flex gap-2">
@@ -1635,9 +1618,9 @@ export default function StudentView({
         </div>
       )}
 
-      {/* Floating Bottom Cart Bar (positioned above Mobile Bottom Nav) */}
+      {/* Floating Bottom Cart Bar (positioned cleanly above Mobile Bottom Nav) */}
       {cart.length > 0 && onOpenCart && (
-        <div className="fixed bottom-20 lg:bottom-4 left-4 right-4 z-40 max-w-xl mx-auto cart-pop">
+        <div className="fixed bottom-24 lg:bottom-5 left-3 right-3 z-40 max-w-xl mx-auto cart-pop">
           <button
             type="button"
             onClick={onOpenCart}

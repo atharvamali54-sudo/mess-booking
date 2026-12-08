@@ -228,14 +228,29 @@ export default function App() {
   // Real-time Firebase Realtime Database Sync (same Firebase RTDB as gharmita-in)
   useEffect(() => {
     const unsubMesses = subscribeFirebaseCollection(DB_PATHS.MESSES, initialMesses, (cloudMesses) => {
-      const hasRelax = cloudMesses.some((m) => m.id === 'hotel-relax');
+      let changed = false;
+      let next = cloudMesses.map((m) => {
+        if (m.image && m.image.includes('photo-1613292443284-c774439c1481')) {
+          changed = true;
+          const seedMatch = initialMesses.find((im) => im.id === m.id);
+          return {
+            ...m,
+            image:
+              seedMatch?.image ||
+              'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=600&auto=format&fit=crop&q=80'
+          };
+        }
+        return m;
+      });
+      const hasRelax = next.some((m) => m.id === 'hotel-relax');
       const relaxSeed = initialMesses.find((m) => m.id === 'hotel-relax');
       if (!hasRelax && relaxSeed) {
-        const merged = [...cloudMesses, relaxSeed];
-        setMesses(merged);
-        saveFirebaseCollection(DB_PATHS.MESSES, merged);
-      } else {
-        setMesses(cloudMesses);
+        next = [...next, relaxSeed];
+        changed = true;
+      }
+      setMesses(next);
+      if (changed) {
+        saveFirebaseCollection(DB_PATHS.MESSES, next);
       }
       setIsInitialLoading(false);
     });
@@ -666,22 +681,24 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      {/* Top Navigation Bar (Swiggy / Zomato App Header) */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2">
           {/* Logo & Brand */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-orange-500/20">
-              <UtensilsCrossed className="w-5 h-5" />
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/25">
+              <UtensilsCrossed className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-black text-lg text-slate-900 tracking-tight">मेस बुकिंग</span>
+                <span className="font-black text-lg sm:text-xl text-slate-900 tracking-tight">मेस बुकिंग</span>
                 <span className="bg-orange-100 text-orange-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
                   Mess & Food
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium hidden sm:block">For Students & Mess Owners</p>
+              <p className="text-xs text-slate-500 font-semibold flex items-center gap-1">
+                <span>📍 कॅम्पस & हॉस्टेल फूड डिलिव्हरी</span>
+              </p>
             </div>
           </div>
 
@@ -783,7 +800,7 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 ${role === 'student' ? 'pb-24 lg:pb-6' : ''}`}>
+      <main className={`flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 ${role === 'student' ? 'pb-28 lg:pb-8' : ''}`}>
         {role === 'student' ? (
           <StudentView 
             messes={messes}
@@ -914,20 +931,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Fixed Mobile Bottom Navigation Bar (App-like experience for Customers) */}
+      {/* Fixed Mobile Bottom Navigation Bar (Swiggy / Zomato App-style Bar) */}
       {role === 'student' && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t-2 border-slate-200 px-2 pt-2.5 pb-safe flex items-center justify-around shadow-[0_-8px_24px_rgba(0,0,0,0.10)]">
           <button
             type="button"
             onClick={() => {
               setStudentTab('browse');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold transition ${
-              studentTab === 'browse' ? 'text-orange-600 bg-orange-50' : 'text-slate-500'
+            className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold transition ${
+              studentTab === 'browse' ? 'text-orange-600 bg-orange-50 scale-105' : 'text-slate-600'
             }`}
           >
-            <Home className="w-5 h-5" />
+            <Home className="w-6 h-6" />
             <span>Home</span>
           </button>
 
@@ -943,21 +960,21 @@ export default function App() {
                 }
               }, 80);
             }}
-            className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold text-slate-500 hover:text-orange-600 transition"
+            className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold text-slate-600 hover:text-orange-600 transition"
           >
-            <Search className="w-5 h-5" />
+            <Search className="w-6 h-6" />
             <span>Search</span>
           </button>
 
           <button
             type="button"
             onClick={() => setCartModalOpen(true)}
-            className="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold text-slate-500 hover:text-orange-600 transition"
+            className="relative flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold text-slate-600 hover:text-orange-600 transition"
           >
-            <ShoppingCart className="w-5 h-5" />
+            <ShoppingCart className="w-6 h-6" />
             <span>Cart</span>
             {cart.length > 0 && (
-              <span className="absolute top-0.5 right-1.5 w-4 h-4 rounded-full bg-orange-600 text-white text-[9px] font-black flex items-center justify-center">
+              <span className="absolute top-0 right-1 min-w-5 h-5 px-1 rounded-full bg-orange-600 text-white text-[10px] font-black flex items-center justify-center shadow">
                 {cart.reduce((s, i) => s + i.qty, 0)}
               </span>
             )}
@@ -966,12 +983,12 @@ export default function App() {
           <button
             type="button"
             onClick={() => setOrdersModalOpen(true)}
-            className="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold text-slate-500 hover:text-orange-600 transition"
+            className="relative flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold text-slate-600 hover:text-orange-600 transition"
           >
-            <ShoppingBag className="w-5 h-5" />
+            <ShoppingBag className="w-6 h-6" />
             <span>Orders</span>
             {studentOrders.length > 0 && (
-              <span className="absolute top-0.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center">
+              <span className="absolute top-0 right-1 min-w-5 h-5 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center shadow">
                 {studentOrders.length}
               </span>
             )}
@@ -983,12 +1000,12 @@ export default function App() {
               setStudentTab('pass');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold transition ${
-              studentTab === 'pass' ? 'text-orange-600 bg-orange-50' : 'text-slate-500'
+            className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-xs font-extrabold transition ${
+              studentTab === 'pass' ? 'text-orange-600 bg-orange-50 scale-105' : 'text-slate-600'
             }`}
           >
-            <Ticket className="w-5 h-5" />
-            <span>Mess Pass</span>
+            <Ticket className="w-6 h-6" />
+            <span>Pass</span>
           </button>
         </nav>
       )}
