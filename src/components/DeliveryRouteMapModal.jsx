@@ -11,7 +11,8 @@ import {
   Truck,
   PhoneCall,
   KeyRound,
-  ArrowRight
+  ArrowRight,
+  Crosshair
 } from 'lucide-react';
 
 const DEFAULT_ORIGIN = { lat: 18.5190, lng: 73.8550 };
@@ -73,6 +74,8 @@ export default function DeliveryRouteMapModal({
   const [otpInput, setOtpInput] = useState('');
   const [otpError, setOtpError] = useState('');
   const [completedOrderInfo, setCompletedOrderInfo] = useState(null);
+  const [detectingGps, setDetectingGps] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState('');
 
   // Only active delivery orders (not Pickup, not already Delivered)
   const activeDeliveries = orders.filter(
@@ -105,6 +108,56 @@ export default function DeliveryRouteMapModal({
       })
     : [];
 
+  const detectLiveDriverLocation = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus('⚠️ तुमच्या डिव्हाइसवर GPS उपलब्ध नाही. मॅपवर क्लिक करून लोकेशन सेट करा.');
+      return;
+    }
+    setDetectingGps(true);
+    setGpsStatus('📡 तुमचे खरे Live GPS लोकेशन शोधत आहे...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const nextPos = {
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6))
+        };
+        setDriverPos(nextPos);
+        setDetectingGps(false);
+        setGpsStatus(`✅ Live GPS अपडेट झाले (${nextPos.lat}, ${nextPos.lng})`);
+      },
+      () => {
+        setDetectingGps(false);
+        setGpsStatus('⚠️ ब्राउझरने Location Permission नाकारली. मॅपवर क्लिक करून तुमचे लोकेशन सेट करा.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
+
+  // Automatically fetch live GPS & watch position when modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    detectLiveDriverLocation();
+
+    let watchId = null;
+    if (navigator.geolocation) {
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          setDriverPos({
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6))
+          });
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+    return () => {
+      if (watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    };
+  }, [isOpen]);
+
   // Initialize Leaflet Map
   useEffect(() => {
     if (!isOpen || !mapContainerRef.current) return;
@@ -118,6 +171,15 @@ export default function DeliveryRouteMapModal({
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap'
       }).addTo(map);
+
+      map.on('click', (e) => {
+        const clicked = {
+          lat: Number(e.latlng.lat.toFixed(6)),
+          lng: Number(e.latlng.lng.toFixed(6))
+        };
+        setDriverPos(clicked);
+        setGpsStatus(`📍 मॅपवरून तुमचे लोकेशन सेट केले (${clicked.lat}, ${clicked.lng})`);
+      });
 
       layerGroupRef.current = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
@@ -174,6 +236,8 @@ export default function DeliveryRouteMapModal({
 
     if (bounds.length > 1) {
       mapInstanceRef.current.fitBounds(bounds, { padding: [35, 35], maxZoom: 16 });
+    } else {
+      mapInstanceRef.current.setView([driverPos.lat, driverPos.lng], 15);
     }
   }, [isOpen, orders, driverPos, routeStarted]);
 
@@ -257,6 +321,22 @@ export default function DeliveryRouteMapModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto py-3 space-y-4 pr-1">
+          {/* Live GPS Status & Refresh Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+            <span className="text-slate-700 font-semibold">
+              {gpsStatus || `📍 लोकेशन: ${driverPos.lat}, ${driverPos.lng}`}
+            </span>
+            <button
+              type="button"
+              onClick={detectLiveDriverLocation}
+              disabled={detectingGps}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-[11px] flex items-center gap-1.5 shrink-0"
+            >
+              <Crosshair className={`w-3.5 h-3.5 ${detectingGps ? 'animate-spin' : ''}`} />
+              {detectingGps ? 'शोधत आहे...' : 'माझे Live GPS घ्या'}
+            </button>
+          </div>
+
           {/* Interactive Map */}
           <div className="rounded-2xl border border-slate-300 overflow-hidden bg-slate-100 shadow-inner">
             <div ref={mapContainerRef} className="w-full h-64 sm:h-72 z-0" />

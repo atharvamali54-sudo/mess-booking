@@ -105,7 +105,7 @@ export default function MapLocationPicker({
         setGpsStatus('GPS परवानगी नाही — मॅपवर क्लिक करून पिन सेट करा.');
         setDetecting(false);
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
 
@@ -141,7 +141,13 @@ export default function MapLocationPicker({
 
         <button
           type="button"
-          onClick={() => setShowMap(!showMap)}
+          onClick={() => {
+            if (!showMap && !coords) {
+              handleDetectGPS();
+            } else {
+              setShowMap(!showMap);
+            }
+          }}
           className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 transition"
         >
           <MapPin className="w-3.5 h-3.5 text-orange-600" />
