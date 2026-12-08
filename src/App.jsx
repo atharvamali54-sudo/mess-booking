@@ -334,6 +334,45 @@ export default function App() {
 
   const handleClearCart = () => setCart([]);
 
+  // Register a new Mess / Shop
+  const handleRegisterMess = (newMess) => {
+    const updated = [newMess, ...messes];
+    setMesses(updated);
+    saveLocalState(STORAGE_KEYS.MESSES, updated, 'MESSES_UPDATED');
+  };
+
+  // Submit a Customer Review & Rating
+  const handleAddReview = (messId, orderId, rating, comment) => {
+    const updatedMesses = messes.map((m) => {
+      if (m.id !== messId) return m;
+      const prevCount = m.reviewsCount || 1;
+      const prevTotal = (m.rating || 5) * prevCount;
+      const newCount = prevCount + 1;
+      const newRating = Number(((prevTotal + rating) / newCount).toFixed(1));
+      const newReview = {
+        id: `REV-${Date.now()}`,
+        studentName: currentUser?.name || 'विद्यार्थी',
+        rating,
+        comment: comment.trim(),
+        date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+      };
+      return {
+        ...m,
+        rating: newRating,
+        reviewsCount: newCount,
+        reviewsList: [newReview, ...(m.reviewsList || [])]
+      };
+    });
+    setMesses(updatedMesses);
+    saveLocalState(STORAGE_KEYS.MESSES, updatedMesses, 'MESSES_UPDATED');
+
+    const updatedOrders = orders.map((o) =>
+      o.id === orderId ? { ...o, reviewed: true, userRating: rating } : o
+    );
+    setOrders(updatedOrders);
+    saveLocalState(STORAGE_KEYS.ORDERS, updatedOrders, 'ORDERS_UPDATED');
+  };
+
   const handleLogin = (userObj) => {
     setCurrentUser(userObj);
     saveLocalState('mess_booking_user_v1', userObj);
@@ -351,6 +390,7 @@ export default function App() {
       <LoginPage
         messes={messes}
         onLogin={handleLogin}
+        onRegisterMess={handleRegisterMess}
       />
     );
   }
@@ -516,6 +556,7 @@ export default function App() {
         isOpen={ordersModalOpen}
         onClose={() => setOrdersModalOpen(false)}
         orders={orders}
+        onAddReview={handleAddReview}
         onCallMess={(order) => {
           setOrdersModalOpen(false);
           handleStartMaskedCall('owner', order, `${order.messName} (Masked)`);

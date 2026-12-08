@@ -9,11 +9,14 @@ import {
   ArrowRight,
   Sparkles,
   Store,
-  ShieldCheck
+  ShieldCheck,
+  PlusCircle
 } from 'lucide-react';
+import RegisterMessModal from './RegisterMessModal';
 
-export default function LoginPage({ messes, onLogin }) {
+export default function LoginPage({ messes, onLogin, onRegisterMess }) {
   const [selectedRole, setSelectedRole] = useState('student'); // 'student' or 'owner'
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -243,6 +246,17 @@ export default function LoginPage({ messes, onLogin }) {
               <span>{selectedRole === 'student' ? 'Customer म्हणून पुढे जा' : 'Owner Dashboard उघडा'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+
+            {selectedRole === 'owner' && onRegisterMess && (
+              <button
+                type="button"
+                onClick={() => setRegisterModalOpen(true)}
+                className="w-full py-2.5 rounded-xl border-2 border-dashed border-orange-400 bg-orange-50/70 hover:bg-orange-100 text-orange-800 font-bold text-xs transition flex items-center justify-center gap-1.5"
+              >
+                <PlusCircle className="w-4 h-4 text-orange-600" />
+                <span>नवीन मेस / दुकान नोंदवा (Register New Mess)</span>
+              </button>
+            )}
           </form>
 
           {/* 1-Click Quick Demo Buttons */}
@@ -269,6 +283,20 @@ export default function LoginPage({ messes, onLogin }) {
           </div>
         </div>
       </div>
+
+      <RegisterMessModal
+        isOpen={registerModalOpen}
+        onClose={() => setRegisterModalOpen(false)}
+        onRegisterMess={(newMess) => {
+          onRegisterMess(newMess);
+          onLogin({
+            role: 'owner',
+            name: newMess.ownerName,
+            phone: newMess.ownerPhone.replace(/\D/g, '').slice(-10),
+            messId: newMess.id
+          });
+        }}
+      />
     </div>
   );
 }

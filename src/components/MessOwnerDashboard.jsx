@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Plus, 
   Check, 
@@ -16,8 +16,35 @@ import {
   AlertTriangle,
   ShieldCheck,
   X,
-  PhoneForwarded
+  PhoneForwarded,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
+
+// Web Audio API pleasant two-tone order bell chime (no external MP3 needed)
+const playOrderBellSound = () => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const playTone = (freq, startOffset, duration) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+      gain.gain.setValueAtTime(0.25, ctx.currentTime + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + startOffset);
+      osc.stop(ctx.currentTime + startOffset + duration);
+    };
+    playTone(880, 0, 0.25);
+    playTone(1174.66, 0.18, 0.45);
+  } catch {
+    // ignore audio context errors
+  }
+};
 
 // Helper to mask customer phone number for privacy (e.g., 9876543210 -> 98XXXXXX10)
 const maskPhoneNumber = (phone) => {
@@ -117,6 +144,24 @@ export default function MessOwnerDashboard({
   const messOrders = orders.filter(o => o.messId === activeMess.id);
   const messSubs = subscriptions.filter(s => s.messId === activeMess.id);
 
+  // New Order Sound Alert & Banner
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [newOrderBanner, setNewOrderBanner] = useState(false);
+  const prevOrderCountRef = useRef(messOrders.length);
+
+  useEffect(() => {
+    if (messOrders.length > prevOrderCountRef.current) {
+      if (soundEnabled) {
+        playOrderBellSound();
+      }
+      setNewOrderBanner(true);
+      const t = setTimeout(() => setNewOrderBanner(false), 6000);
+      prevOrderCountRef.current = messOrders.length;
+      return () => clearTimeout(t);
+    }
+    prevOrderCountRef.current = messOrders.length;
+  }, [messOrders.length, soundEnabled]);
+
   // Calculate revenue
   const totalRevenue = messOrders.reduce((sum, o) => sum + o.totalAmount, 0);
   const pendingOrders = messOrders.filter(o => o.status === 'Pending').length;
@@ -144,6 +189,23 @@ export default function MessOwnerDashboard({
 
   return (
     <div className="space-y-6">
+      {/* Live New Order Sound Alert Banner */}
+      {newOrderBanner && (
+        <div className="bg-emerald-600 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-3 animate-bounce">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
+            <Bell className="w-5 h-5 text-amber-300" />
+            <span>🔔 नवीन ऑर्डर आली आहे! कृपया खालील ऑर्डर तपासा आणि तयार करा.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNewOrderBanner(false)}
+            className="text-white/80 hover:text-white p-1"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Mess Selector & Header */}
       <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
@@ -152,8 +214,26 @@ export default function MessOwnerDashboard({
           <p className="text-xs text-slate-500">मालक: {activeMess.ownerName} | {activeMess.ownerPhone}</p>
         </div>
 
-        {/* Change Mess Profile (if managing multiple) */}
-        <div className="flex items-center gap-2">
+        {/* Sound Alert Toggle + Mess Selector */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              if (next) playOrderBellSound();
+            }}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition ${
+              soundEnabled
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+            }`}
+            title="नवीन ऑर्डर आल्यावर आवाज (Bell) चालू/बंद करा"
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            <span>{soundEnabled ? '🔔 Bell ON' : 'Muted'}</span>
+          </button>
+
           <label className="text-xs font-semibold text-slate-500">मेस निवडा:</label>
           <select 
             value={selectedMessId} 

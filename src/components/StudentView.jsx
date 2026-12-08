@@ -50,6 +50,7 @@ export default function StudentView({
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [selectedItemName, setSelectedItemName] = useState('Full Lunch Thali');
   const [selectedItemPrice, setSelectedItemPrice] = useState(80);
+  const [mealPreference, setMealPreference] = useState('३ चपाती + भात');
   const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' or 'cash'
   const [isPaying, setIsPaying] = useState(false);
   const [paymentError, setPaymentError] = useState('');
@@ -140,7 +141,10 @@ export default function StudentView({
       studentPhone: studentDetails.phone,
       messId: orderMess.id,
       messName: orderMess.name,
-      mealType: selectedItemName,
+      mealType:
+        orderMess.categoryType === 'mess'
+          ? `${selectedItemName} • [${mealPreference}]`
+          : selectedItemName,
       quantity: orderQuantity,
       mode: orderMode,
       basePrice: basePrice,
@@ -655,6 +659,36 @@ export default function StudentView({
                 <div className="text-base font-black text-orange-700">₹{selectedItemPrice}</div>
               </div>
 
+              {/* Meal Customizer (Only for Mess Thalis) */}
+              {orderMess.categoryType === 'mess' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    🫓 पोळी / भाकरी कस्टमायझर (Meal Customizer):
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      '३ चपाती + भात',
+                      '४ चपाती (भात नको)',
+                      '२ ज्वारी भाकरी + भात',
+                      'फक्त भाजी + भात'
+                    ].map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setMealPreference(opt)}
+                        className={`p-2 rounded-xl border text-[11px] font-bold transition text-left ${
+                          mealPreference === opt
+                            ? 'border-orange-600 bg-orange-50 text-orange-800'
+                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {mealPreference === opt ? '✓ ' : ''}{opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Delivery Mode: Self-Pickup vs Order/Delivery */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">घेण्याची पद्धत (Delivery Mode):</label>
@@ -929,6 +963,29 @@ export default function StudentView({
                             Order (+₹5)
                           </button>
                         </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Customer Reviews Section */}
+              {menuMess.reviewsList && menuMess.reviewsList.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-slate-100">
+                  <h3 className="text-xs font-black uppercase text-slate-700 flex items-center gap-1.5">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    ग्राहकांचे ताजे रिव्ह्यू ({menuMess.reviewsList.length}):
+                  </h3>
+                  <div className="space-y-1.5">
+                    {menuMess.reviewsList.map((rev) => (
+                      <div key={rev.id} className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 text-xs">
+                        <div className="flex items-center justify-between font-bold text-slate-800">
+                          <span>{rev.studentName}</span>
+                          <span className="text-amber-700 flex items-center gap-0.5">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> {rev.rating}/5
+                          </span>
+                        </div>
+                        {rev.comment && <p className="text-slate-600 mt-0.5">"{rev.comment}"</p>}
                       </div>
                     ))}
                   </div>

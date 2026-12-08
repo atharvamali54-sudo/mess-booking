@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   X, 
   ShoppingBag, 
@@ -8,10 +8,15 @@ import {
   Truck, 
   Phone, 
   MapPin, 
-  AlertCircle 
+  AlertCircle,
+  Star
 } from 'lucide-react';
 
-export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess }) {
+export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess, onAddReview }) {
+  const [reviewingOrderId, setReviewingOrderId] = useState(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+
   if (!isOpen) return null;
 
   return (
@@ -150,6 +155,81 @@ export default function YourOrdersModal({ isOpen, onClose, orders, onCallMess })
                       <Phone className="w-3.5 h-3.5" />
                       <span>मेस मालकाला कॉल करा (Free Masked Call)</span>
                     </button>
+                  )}
+
+                  {/* Customer Rating & Review */}
+                  {onAddReview && (
+                    order.reviewed ? (
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-2 text-xs text-amber-800 font-semibold flex items-center justify-between">
+                        <span>तुमचा रिव्ह्यू नोंदवला गेला!</span>
+                        <span className="flex items-center gap-1 font-black">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {order.userRating}/5
+                        </span>
+                      </div>
+                    ) : reviewingOrderId === order.id ? (
+                      <div className="bg-white border border-amber-200 rounded-xl p-3 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-700">जेवण कसे होते? रेटिंग द्या:</span>
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() => setRating(star)}
+                                className="p-0.5"
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    star <= rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <input
+                          type="text"
+                          value={comment}
+                          onChange={(e) => setComment(e.target.value)}
+                          placeholder="छोटा रिव्ह्यू लिहा (उदा. पोळ्या गरम होत्या, चव छान होती)"
+                          className="w-full p-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onAddReview(order.messId, order.id, rating, comment);
+                              setReviewingOrderId(null);
+                              setComment('');
+                              setRating(5);
+                            }}
+                            className="flex-1 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold"
+                          >
+                            सबमिट करा
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReviewingOrderId(null)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-bold"
+                          >
+                            रद्द
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReviewingOrderId(order.id);
+                          setRating(5);
+                          setComment('');
+                        }}
+                        className="w-full py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                        <span>जेवणाला रेटिंग आणि रिव्ह्यू द्या (Rate Order)</span>
+                      </button>
+                    )
                   )}
                 </div>
               );
