@@ -745,7 +745,7 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 ${role === 'student' ? 'pb-24 md:pb-6' : ''}`}>
+      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 ${role === 'student' ? 'pb-24 lg:pb-6' : ''}`}>
         {role === 'student' ? (
           <StudentView 
             messes={messes}
@@ -875,7 +875,7 @@ export default function App() {
 
       {/* Fixed Mobile Bottom Navigation Bar (App-like experience for Customers) */}
       {role === 'student' && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
           <button
             type="button"
             onClick={() => {

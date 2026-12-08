@@ -1570,7 +1570,7 @@ export default function StudentView({
 
       {/* Floating Bottom Cart Bar (positioned above Mobile Bottom Nav) */}
       {cart.length > 0 && onOpenCart && (
-        <div className="fixed bottom-20 md:bottom-4 left-4 right-4 z-40 max-w-xl mx-auto cart-pop">
+        <div className="fixed bottom-20 lg:bottom-4 left-4 right-4 z-40 max-w-xl mx-auto cart-pop">
           <button
             type="button"
             onClick={onOpenCart}
