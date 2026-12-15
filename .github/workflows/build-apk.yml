@@ -50,15 +50,14 @@ jobs:
         working-directory: ./android
         run: chmod +x gradlew
 
-      - name: Generate Release Keystore & Build Signed Release APK
+      - name: Build Signed Release APK
         working-directory: ./android
         env:
-          KEYSTORE_FILE: /tmp/messbooking-release.jks
+          KEYSTORE_FILE: ${{ github.workspace }}/android/messbooking-release.jks
           KEYSTORE_PASSWORD: MessBookingRelease2026
           KEY_ALIAS: messbooking
           KEY_PASSWORD: MessBookingRelease2026
         run: |
-          keytool -genkeypair -v -keystore /tmp/messbooking-release.jks -alias messbooking -keyalg RSA -keysize 2048 -validity 10000 -storepass MessBookingRelease2026 -keypass MessBookingRelease2026 -dname "CN=Mess Booking, OU=App, O=MessBooking, L=Pune, S=Maharashtra, C=IN"
           ./gradlew assembleRelease --stacktrace
 
       - name: Prepare Release Files
